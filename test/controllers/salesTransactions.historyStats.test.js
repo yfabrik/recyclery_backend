@@ -29,9 +29,9 @@ const getHistoryStats = (query) =>
  *   s3  5 Mar  Sale 20 by card
  *   r1  6 Mar  Refund of s1's 10 € line, in cash   Lons
  *   g1  7 Mar  gift card top-up 25 in cash,          s5  3 Mar  Sale 50 by transfer
- *              no lines (listed, so counted)         s6  9 Mar  Sale 8 by gift card
- *   c1  8 Mar  cancelled Sale 40 by card             r3 10 Mar  Refund of s5's 20 € line, by transfer
- *              (listed, so counted)                  s7  2 Apr  Sale 35 by card
+ *              no lines (listed, so counted)         s6  9 Mar  Sale 8 by Store credit
+ *   c1  8 Mar  cancelled `sell` transaction,         r3 10 Mar  Refund of s5's 20 € line, by transfer
+ *              40 by card (listed, so counted)       s7  2 Apr  Sale 35 by card
  */
 const tx = {};
 let orgelet;
@@ -258,7 +258,7 @@ describe("GET /sales-transactions/stats/history", () => {
     expect(by_payment_method).toContainEqual({ key: "cash", count: 3, amount: 30 });
   });
 
-  it("counts a split payment once, under mixed, and not under the methods it was split across", async () => {
+  it("counts a mixed payment once, under mixed, and not under the methods of its Payments", async () => {
     const res = await getHistoryStats({ date_from: "2026-03-03", date_to: "2026-03-03" });
 
     // s1 (card 20 + cash 10) and s5 (transfer 50)
@@ -276,7 +276,7 @@ describe("GET /sales-transactions/stats/history", () => {
       { key: "sell", count: 6, amount: 142 },
       { key: "refund", count: 2, amount: -30 },
     ]);
-    // Lons's transfer and gift card Sales and its Refund are left out.
+    // Lons's transfer and Store credit Sales and its Refund are left out.
     expect(by_payment_method).toEqual([
       { key: "cash", count: 4, amount: 42 },
       { key: "card", count: 3, amount: 40 },

@@ -160,20 +160,24 @@ async function markLabeledItemSold(
 }
 
 /**
+ * What a caller adds to one join of `transactionListScope`: the columns it
+ * selects (all by default, `[]` for none) and optional joins under it.
+ */
+type ScopeJoin = { attributes?: []; include?: Includeable[] };
+
+/**
  * Which transactions `GET /sales-transactions` lists for `filter`: the `where`
  * on the transaction, and the inner join through its cash session to the cash
  * register, which holds the store. `GET /sales-transactions/stats/history`
  * builds its scope here too, so the history's breakdown counts exactly the
  * listed rows. No `status` rule: the history lists every transaction.
  *
- * `rowDetails` also joins what a listed row shows (the session's cashier, the
- * register's store) and selects the session and register columns. Those joins
- * are optional, so they never change which rows are in scope. Leave it off
- * for an aggregate.
+ * `session` and `register` add to those two joins. What they join under them
+ * must be optional, so it never changes which rows are in scope.
  */
 const transactionListScope = (
   filter: TransactionListFilter,
-  { rowDetails }: { rowDetails: boolean },
+  { session = {}, register = {} }: { session?: ScopeJoin; register?: ScopeJoin },
 ): { where: ModelWhere<typeof SalesTransaction>; include: Includeable[] } => {
   const where: ModelWhere<typeof SalesTransaction> = {};
   if (filter.transaction_number) where.id = Number(filter.transaction_number);
@@ -188,19 +192,12 @@ const transactionListScope = (
 
   const include: Includeable[] = [
     {
+      ...session,
       model: CashSession,
       required: true,
-      ...(rowDetails ? {} : { attributes: [] }),
       include: [
-        {
-          model: CashRegister,
-          where: whereStore,
-          required: true,
-          ...(rowDetails
-            ? { include: [{ model: Recyclery }] }
-            : { attributes: [] }),
-        },
-        ...(rowDetails ? [{ model: User }] : []),
+        { ...register, model: CashRegister, where: whereStore, required: true },
+        ...(session.include ?? []),
       ],
     },
   ];
@@ -211,7 +208,11 @@ export const listTransactions = async (req: Request, res: Response) => {
   const filter = transactionListFilterSchema.parse(req.query);
   const pagination = parsePaginationQuery(req.query);
 
-  const { where, include } = transactionListScope(filter, { rowDetails: true });
+  // A listed row shows its session's cashier and its register's store.
+  const { where, include } = transactionListScope(filter, {
+    session: { include: [{ model: User }] },
+    register: { include: [{ model: Recyclery }] },
+  });
   include.push({
     model: TransactionGlobalPromotion,
     as: "globalPromotions",
@@ -308,7 +309,11 @@ const toHistoryBreakdown = <K extends string>(
  */
 export const transactionsHistoryStats = async (req: Request, res: Response) => {
   const filter = transactionListFilterSchema.parse(req.query);
-  const { where, include } = transactionListScope(filter, { rowDetails: false });
+  // Grouped: the joins only narrow the rows, they select no column.
+  const { where, include } = transactionListScope(filter, {
+    session: { attributes: [] },
+    register: { attributes: [] },
+  });
 
   const rows = z.array(historyStatsRowSchema).parse(
     await SalesTransaction.findAll({
