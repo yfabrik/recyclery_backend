@@ -18,14 +18,18 @@ import type {
   ListRefundsResponse,
   ListSalesTransactionsResponse,
   PostalCodeStatsResponse,
+  SalesHistoryBreakdownRowDto,
+  SalesHistoryStatsResponse,
   SalesTransactionStatsResponse,
   UpdateSalesTransactionResponse,
 } from "@recyclerie/api/responses/salesTransactions";
+import { SALES_PAYMENT_METHODS, TRANSACTION_TYPES } from "@recyclerie/api/enums";
 import {
   refundDataSchema,
   saleTransactionBaseSchema,
   transactionListFilterSchema,
-  transactionStatsFilterSchema
+  transactionStatsFilterSchema,
+  type TransactionListFilter,
 } from "@recyclerie/api/schemas/salesTransactions";
 import {
   apiCreated,
@@ -155,14 +159,24 @@ async function markLabeledItemSold(
   throw new createHttpError.BadRequest(`Article non disponible : ${barcode}`);
 }
 
-export const listTransactions = async (req: Request, res: Response) => {
-  const filter = transactionListFilterSchema.parse(req.query);
-  const pagination = parsePaginationQuery(req.query);
-
+/**
+ * Which transactions `GET /sales-transactions` lists for `filter`: the `where`
+ * on the transaction, and the inner join through its cash session to the cash
+ * register, which holds the store. `GET /sales-transactions/stats/history`
+ * builds its scope here too, so the history's breakdown counts exactly the
+ * listed rows. No `status` rule: the history lists every transaction.
+ *
+ * `rowDetails` also joins what a listed row shows (the session's cashier, the
+ * register's store) and selects the session and register columns. Those joins
+ * are optional, so they never change which rows are in scope. Leave it off
+ * for an aggregate.
+ */
+const transactionListScope = (
+  filter: TransactionListFilter,
+  { rowDetails }: { rowDetails: boolean },
+): { where: ModelWhere<typeof SalesTransaction>; include: Includeable[] } => {
   const where: ModelWhere<typeof SalesTransaction> = {};
   if (filter.transaction_number) where.id = Number(filter.transaction_number);
-  // if (filter.store_id) where.recyclery_id = filter.store_id;
-
   const dateRange = formatWhereDateRange(filter.date_from, filter.date_to);
   if (dateRange) where.createdAt = dateRange;
   if (filter.session) where.cash_session_id = filter.session;
@@ -175,29 +189,33 @@ export const listTransactions = async (req: Request, res: Response) => {
   const include: Includeable[] = [
     {
       model: CashSession,
+      required: true,
+      ...(rowDetails ? {} : { attributes: [] }),
       include: [
         {
           model: CashRegister,
           where: whereStore,
-          // ...(filter.store_id ? { where: { recyclery_id: filter.store_id } } : {}),
-          include: [
-            {
-              model: Recyclery,
-              // required: true,
-            },
-          ],
+          required: true,
+          ...(rowDetails
+            ? { include: [{ model: Recyclery }] }
+            : { attributes: [] }),
         },
-        {
-          model: User,
-        },
+        ...(rowDetails ? [{ model: User }] : []),
       ],
-      required: true,
-    },
-    {
-      model: TransactionGlobalPromotion,
-      as: "globalPromotions",
     },
   ];
+  return { where, include };
+};
+
+export const listTransactions = async (req: Request, res: Response) => {
+  const filter = transactionListFilterSchema.parse(req.query);
+  const pagination = parsePaginationQuery(req.query);
+
+  const { where, include } = transactionListScope(filter, { rowDetails: true });
+  include.push({
+    model: TransactionGlobalPromotion,
+    as: "globalPromotions",
+  });
   if (filter.include.includes("payments"))
     include.push({
       model: TransactionPayment,
@@ -245,6 +263,84 @@ export const listTransactions = async (req: Request, res: Response) => {
         )
         : buildUnpaginatedMeta(transactions.count),
     ) satisfies ListSalesTransactionsResponse,
+  );
+};
+
+/** One `(transactionType, payment_method)` group of the listed transactions. */
+const historyStatsRowSchema = z.object({
+  transactionType: z.enum(TRANSACTION_TYPES),
+  payment_method: z.enum(SALES_PAYMENT_METHODS),
+  count: z.coerce.number(),
+  /** Sum of `total_amount` as stored, so Refunds positive. MariaDB sends DECIMAL sums as strings. */
+  amount: z.coerce.number(),
+});
+type HistoryStatsRow = z.infer<typeof historyStatsRowSchema>;
+
+/**
+ * Folds the groups by `keyOf`: count, and amount with Refunds negative.
+ * Only keys that occur, by count (largest first), ties in `keyOrder`.
+ */
+const toHistoryBreakdown = <K extends string>(
+  rows: HistoryStatsRow[],
+  keyOf: (row: HistoryStatsRow) => K,
+  keyOrder: readonly K[],
+): SalesHistoryBreakdownRowDto<K>[] => {
+  const totalsByKey = new Map<K, { count: number; amount: number }>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const totals = totalsByKey.get(key) ?? { count: 0, amount: 0 };
+    totals.count += row.count;
+    totals.amount += row.transactionType === "refund" ? -row.amount : row.amount;
+    totalsByKey.set(key, totals);
+  }
+  return [...totalsByKey]
+    .map(([key, { count, amount }]) => ({ key, count, amount: roundCurrency(amount) }))
+    .sort(
+      (a, b) =>
+        b.count - a.count || keyOrder.indexOf(a.key) - keyOrder.indexOf(b.key),
+    );
+};
+
+/**
+ * `GET /sales-transactions/stats/history`: the transactions the list shows for
+ * the same query, by transaction type and by payment method. `include`, `page`
+ * and `perPage` are ignored.
+ */
+export const transactionsHistoryStats = async (req: Request, res: Response) => {
+  const filter = transactionListFilterSchema.parse(req.query);
+  const { where, include } = transactionListScope(filter, { rowDetails: false });
+
+  const rows = z.array(historyStatsRowSchema).parse(
+    await SalesTransaction.findAll({
+      attributes: [
+        "transactionType",
+        "payment_method",
+        [fn("COUNT", col("SalesTransaction.id")), "count"],
+        [fn("SUM", col("SalesTransaction.total_amount")), "amount"],
+      ],
+      where,
+      include,
+      group: [
+        col("SalesTransaction.transactionType"),
+        col("SalesTransaction.payment_method"),
+      ],
+      raw: true,
+    }),
+  );
+
+  res.json(
+    apiData({
+      by_transaction_type: toHistoryBreakdown(
+        rows,
+        (row) => row.transactionType,
+        TRANSACTION_TYPES,
+      ),
+      by_payment_method: toHistoryBreakdown(
+        rows,
+        (row) => row.payment_method,
+        SALES_PAYMENT_METHODS,
+      ),
+    }) satisfies SalesHistoryStatsResponse,
   );
 };
 
