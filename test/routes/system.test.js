@@ -1,0 +1,80 @@
+import { beforeAll, describe, expect, it } from "@jest/globals";
+import express from "express";
+import jwt from "jsonwebtoken";
+import request from "supertest";
+import { getJwtSecret } from "../../src/config/jwt";
+import { errorHandler } from "../../src/middlewares/errorHandler";
+import db from "../../src/models/index";
+import { router } from "../../src/v1/routes/index";
+
+// The whole v1 router, so the request goes through authentication and the
+// per-role permission check like in production.
+const app = express();
+app.use(express.json());
+app.use("/api", router);
+app.use(errorHandler);
+
+const tokens = {};
+
+beforeAll(async () => {
+  for (const role of ["admin", "manager", "employee"]) {
+    const user = await db.User.create({
+      username: `system-${role}`,
+      email: `system-${role}@test.com`,
+      role,
+    });
+    tokens[role] = jwt.sign({ id: user.id }, getJwtSecret());
+  }
+});
+
+const asRole = (req, role) =>
+  req.set("Authorization", `Bearer ${tokens[role]}`);
+
+describe("GET /api/system/database", () => {
+  it("gives a manager the database type and version", async () => {
+    const res = await asRole(
+      request(app).get("/api/system/database"),
+      "manager",
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      success: true,
+      data: {
+        dialect: "sqlite",
+        version: expect.stringMatching(/^\d+(\.\d+)+$/),
+      },
+    });
+  });
+
+  it("gives an admin the database type and version", async () => {
+    const res = await asRole(request(app).get("/api/system/database"), "admin");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.dialect).toBe("sqlite");
+  });
+
+  it("refuses an employee", async () => {
+    const res = await asRole(
+      request(app).get("/api/system/database"),
+      "employee",
+    );
+
+    expect(res.status).toBe(403);
+  });
+
+  it("refuses a request without a token", async () => {
+    const res = await request(app).get("/api/system/database");
+
+    expect(res.status).toBe(401);
+  });
+
+  it("refuses writes, even from an admin", async () => {
+    const res = await asRole(
+      request(app).post("/api/system/database"),
+      "admin",
+    );
+
+    expect(res.status).toBe(403);
+  });
+});
