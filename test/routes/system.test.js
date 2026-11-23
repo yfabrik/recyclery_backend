@@ -15,6 +15,7 @@ import db from "../../src/models/index";
 import logger from "../../src/services/logger";
 import { SQLITE_SIZE_SQL } from "../../src/services/systemDatabase";
 import { router } from "../../src/v1/routes/index";
+import { createUser } from "../models/helpers";
 
 // The whole v1 router, so the request goes through authentication and the
 // per-role permission check like in production.
@@ -27,11 +28,7 @@ const tokens = {};
 
 beforeAll(async () => {
   for (const role of ["admin", "manager", "employee"]) {
-    const user = await db.User.create({
-      username: `system-${role}`,
-      email: `system-${role}@test.com`,
-      role,
-    });
+    const user = await createUser({ role });
     tokens[role] = jwt.sign({ id: user.id }, getJwtSecret());
   }
 });
@@ -100,7 +97,7 @@ describe("GET /api/system/database", () => {
     expect(res.body.data.dialect).toBe("sqlite");
   });
 
-  it("refuses an employee", async () => {
+  it("refuses a user with the employee role", async () => {
     const res = await asRole(
       request(app).get("/api/system/database"),
       "employee",

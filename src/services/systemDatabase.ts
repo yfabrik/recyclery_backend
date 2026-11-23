@@ -12,11 +12,6 @@ type DatabaseConnection = Pick<
 
 type DatabaseSize = Pick<SystemDatabaseDto, "usedBytes" | "diskBytes">;
 
-const isSystemDatabaseDialect = (
-  dialect: string,
-): dialect is SystemDatabaseDialect =>
-  dialect === "mariadb" || dialect === "sqlite";
-
 /**
  * Keep the leading version number: MariaDB reports `11.4.13-MariaDB-ubu2404`,
  * SQLite reports `3.44.2` and is left alone.
@@ -43,10 +38,16 @@ export const SQLITE_SIZE_SQL = `SELECT
   page_count * page_size AS disk_bytes
 FROM pragma_page_count(), pragma_freelist_count(), pragma_page_size()`;
 
-const SIZE_SQL = {
+/** The size query of each dialect the API runs on. */
+export const SIZE_SQL = {
   mariadb: MARIADB_SIZE_SQL,
   sqlite: SQLITE_SIZE_SQL,
 } satisfies Record<SystemDatabaseDialect, string>;
+
+// `satisfies` allows no other keys, so the keys of `SIZE_SQL` are exactly the dialects.
+const isSystemDatabaseDialect = (
+  dialect: string,
+): dialect is SystemDatabaseDialect => Object.hasOwn(SIZE_SQL, dialect);
 
 /** What both size queries return, before the driver's types are checked. */
 type SizeRow = { used_bytes: unknown; disk_bytes: unknown };

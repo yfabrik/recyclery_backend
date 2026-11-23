@@ -1,13 +1,10 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import logger from "../../src/services/logger";
 import {
-  MARIADB_SIZE_SQL,
-  SQLITE_SIZE_SQL,
+  SIZE_SQL,
   cleanDatabaseVersion,
   readSystemDatabase,
 } from "../../src/services/systemDatabase";
-
-const SIZE_SQL = { mariadb: MARIADB_SIZE_SQL, sqlite: SQLITE_SIZE_SQL };
 
 // `sizeRow` is what the dialect's size query returns, or an error it throws.
 const fakeSequelize = (

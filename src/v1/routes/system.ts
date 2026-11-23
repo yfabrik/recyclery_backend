@@ -4,5 +4,5 @@ import { databaseInfo } from "../controllers/system.js";
 
 export const router = Router();
 
-// Type et version de la base de données (page Paramètres)
+// Type, version et taille (utilisée et sur disque) de la base de données (page Paramètres)
 router.get("/database", asyncHandler(databaseInfo));
