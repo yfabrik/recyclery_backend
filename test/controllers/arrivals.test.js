@@ -9,9 +9,10 @@ import {
   statsByCategories,
   updateArrival,
 } from "../../src/v1/controllers/arrivals";
+import { getQuarterStatIn } from "../../src/v1/controllers/ecoOrganism";
 import { makeReq, makeRes, expectHttpError } from "./helpers.js";
 import { IOValues } from "../../src/constants/categoryIO.js";
-const { Recyclery, Category, User, CollectionPoint, Arrival } = db;
+const { Recyclery, Category, User, CollectionPoint, Arrival, EcoOrganism } = db;
 
 beforeAll(async () => {
   await db.sequelize.sync({ force: true });
@@ -386,6 +387,64 @@ describe("arrival controller functions", () => {
       res.json.mock.calls[0][0].data.id,
     );
     expect(arrival.collection_point_id).toBeNull();
+  });
+
+  it("creates and filters arrivals from a distributor store", async () => {
+    const res = makeRes();
+    await createArrival(
+      makeReq({
+        body: {
+          category_id: 1,
+          subcategory_id: 2,
+          weight: 4,
+          arrival_date: new Date("2026-02-03"),
+          arrival_time: "10:00",
+          source_type: "distributor_store",
+        },
+      }),
+      res,
+    );
+    expect(res.status).toHaveBeenCalledWith(201);
+
+    const listRes = makeRes();
+    await listArrivals(
+      makeReq({ query: { source_type: "distributor_store" } }),
+      listRes,
+    );
+    expect(listRes.json.mock.calls[0][0].data).toEqual([
+      expect.objectContaining({ source_type: "distributor_store", weight: 4 }),
+    ]);
+  });
+});
+
+describe("eco-organism incoming stats", () => {
+  it("counts distributor store arrivals in their own source bucket", async () => {
+    const ecoOrganism = await EcoOrganism.create({ name: "Ecomaison" });
+    await ecoOrganism.addInCategory(1);
+    await Arrival.create({
+      category_id: 1,
+      subcategory_id: 2,
+      weight: 6,
+      arrival_date: new Date("2024-05-10"),
+      arrival_time: "10:00",
+      source_type: "distributor_store",
+      processed_by: 1,
+    });
+
+    const stats = await getQuarterStatIn([
+      {
+        label: "2024-T2",
+        start: new Date("2024-04-01"),
+        end: new Date("2024-06-30"),
+      },
+    ]);
+
+    const quarter = stats.get(ecoOrganism.id)["2024-T2"];
+    expect(quarter.total_weight_kg).toBe(6);
+    expect(quarter.by_source_type.distributor_store).toMatchObject({
+      total_weight_kg: 6,
+      categories: [{ id: 1, weight_kg: 6 }],
+    });
   });
 });
 
