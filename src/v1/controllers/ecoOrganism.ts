@@ -445,6 +445,10 @@ export const getQuarterStatIn = async (
             total_weight_kg: 0,
             categories: [],
           },
+          distributor_store: {
+            total_weight_kg: 0,
+            categories: [],
+          },
         },
       };
     }

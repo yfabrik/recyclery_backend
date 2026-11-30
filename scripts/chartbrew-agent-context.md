@@ -119,7 +119,7 @@ Composite PK (`gift_card_id`, `sales_transaction_id`). `type` (`issue` \| `charg
 `id`, `donor_name`, `donor_phone`, `donor_email`, `item_description`, `estimated_value`, `weight`, `status` (`pending` \| `accepted` \| `rejected`), `recyclery_id`, `received_by` → `Users.id`, `received_at`, `createdAt`, `updatedAt`.
 
 ### `Arrivals`
-Inbound bulk (not individual labels). `id`, `weight`, `arrival_date`, `arrival_time`, `source_type` (`point` \| `apport` \| `house_clearance`), `source_details`, `notes`, `status` (`received` only), `category_id`, `subcategory_id`, `collection_point_id`, `processed_by` → `Users.id`, `createdAt`, `updatedAt`.
+Inbound bulk (not individual labels). `id`, `weight`, `arrival_date`, `arrival_time`, `source_type` (`point` \| `apport` \| `house_clearance` \| `distributor_store`), `source_details`, `notes`, `status` (`received` only), `category_id`, `subcategory_id`, `collection_point_id`, `processed_by` → `Users.id`, `createdAt`, `updatedAt`.
 
 ### `CollectionPoints`
 `id`, `name` (unique), `address`, `city`, `postal_code`, `contact_person`, `contact_phone`, `contact_email`, `type` (`standard` \| `entreprise` \| `association` \| `school` \| `hospital` \| `other`), `notes`, `is_active`, `recyclery_id`, `createdAt`, `updatedAt`.
