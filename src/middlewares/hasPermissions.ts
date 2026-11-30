@@ -56,6 +56,7 @@ const PERMISSIONS = {
     skills: modulePerms(),
     "gift-cards": modulePerms(),
     "vacations": noPerms(),
+    system: noPerms(),
   },
   manager: {
     recycleries: modulePerms(),
@@ -88,6 +89,7 @@ const PERMISSIONS = {
     skills: modulePerms(),
     "gift-cards": modulePerms(),
     "vacations": modulePerms(),
+    system: readOnlyPerms(),
   },
   admin: {
     recycleries: modulePerms(),
@@ -120,6 +122,7 @@ const PERMISSIONS = {
     skills: modulePerms(),
     "gift-cards": modulePerms(),
     "vacations": modulePerms(),
+    system: readOnlyPerms(),
   },
 };
 
