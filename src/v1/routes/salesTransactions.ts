@@ -9,6 +9,7 @@ import {
   listRefunds,
   listTransactions,
   removeTransaction,
+  transactionsHistoryStats,
   transactionsStats,
   transactionStatsPostalCode,
   updateTransaction,
@@ -22,6 +23,9 @@ router.use("/analytics", analyticsRouter);
 
 // GET - Récupérer les statistiques de résumé
 router.get("/stats/summary", asyncHandler(transactionsStats));
+
+// GET - Répartition de l'historique (mêmes filtres que GET /), par type et par moyen de paiement
+router.get("/stats/history", asyncHandler(transactionsHistoryStats));
 
 // GET - Récupérer les statistiques par codes postaux
 router.get("/stats/postal-codes", asyncHandler(transactionStatsPostalCode));
