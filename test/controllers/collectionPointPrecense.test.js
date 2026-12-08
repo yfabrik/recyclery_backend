@@ -67,6 +67,20 @@ describe("collection schedule controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
+        message: "Jours de présence créés avec succès",
+        data: expect.objectContaining({
+          id: 1,
+          name: "Point de collecte Centre-ville",
+          category: "point",
+          collection_point_id: 1,
+          // The controller derives store_id from the collection point's own
+          // recyclery_id, not from the request body: point 1 has none.
+          store_id: null,
+          day_of_week: 1,
+          is_recurring: true,
+          recurrence_pattern: "weekly",
+          notes: null,
+        }),
       }),
     );
   });
@@ -86,7 +100,17 @@ describe("collection schedule controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Array),
+        data: [
+          expect.objectContaining({
+            id: 1,
+            name: "Point de collecte Centre-ville",
+            category: "point",
+            collection_point_id: 1,
+            store_id: null,
+            is_recurring: true,
+            recurrence_pattern: "weekly",
+          }),
+        ],
         success: true,
       }),
     );
@@ -106,9 +130,18 @@ describe("collection schedule controller functions", () => {
 
     await detailPointPrecense(req, res);
 
+    // detailPointPrecense delegates to detailTask: id 1 is the first Task the
+    // weekly schedule generated, not the schedule itself
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          name: "Point de collecte Centre-ville",
+          category: "point",
+          schedule_id: 1,
+          collection_point_id: 1,
+          store_id: null,
+        }),
         success: true,
       }),
     );
@@ -127,11 +160,10 @@ describe("collection schedule controller functions", () => {
 
     await deletePointPrecense(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-      }),
-    );
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      message: "Planning supprimé avec succès",
+    });
   });
 
   it("rejects presence with fake collection point", async () => {

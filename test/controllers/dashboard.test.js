@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, jest, expect } from "@jest/globals";
 import db from "../../src/models/index";
+import { now } from "../../src/utils/dates";
 import {
   dashboardStats,
   dashboardActivities,
@@ -64,14 +65,19 @@ describe("dashboard controller functions", () => {
       expect.objectContaining({
         success: true,
         data: expect.objectContaining({
-          totalItems: expect.any(Number),
-          availableItems: expect.any(Number),
-          soldThisMonth: expect.any(Number),
-          totalRevenue: expect.any(Number),
-          pendingDonations: expect.any(Number),
-          scheduledCollections: expect.any(Number),
-          categoriesCount: expect.any(Number),
-          usersCount: expect.any(Number),
+          totalItems: 0,
+          availableItems: 0,
+          soldThisMonth: 0,
+          totalRevenue: 0,
+          pendingDonations: 0,
+          scheduledCollections: 0,
+          // counts distinct category_id of available items, not the Category table
+          categoriesCount: 0,
+          usersCount: 1,
+          lastMonthRevenue: 0,
+          lastMonthSales: 0,
+          thisMonthRevenue: 0,
+          thisMonthSales: 0,
         }),
       }),
     );
@@ -89,12 +95,8 @@ describe("dashboard controller functions", () => {
 
     await dashboardActivities(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-        data: expect.any(Array),
-      }),
-    );
+    // no sold item, donation or collection task is seeded
+    expect(res.json).toHaveBeenCalledWith({ success: true, data: [] });
   });
 
   it("should get dashboard charts data", async () => {
@@ -109,16 +111,18 @@ describe("dashboard controller functions", () => {
 
     await dashboardCharts(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-        data: expect.objectContaining({
-          sales: expect.any(Array),
-          revenue: expect.any(Array),
-          labels: expect.any(Array),
-        }),
-      }),
-    );
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      data: {
+        sales: [0, 0, 0, 0, 0, 0, 0],
+        revenue: [0, 0, 0, 0, 0, 0, 0],
+        labels: Array.from({ length: 7 }, (_, i) =>
+          now()
+            .subtract(6 - i, "day")
+            .format("DD MMM"),
+        ),
+      },
+    });
   });
 
   it("should get dashboard store stats", async () => {
@@ -136,18 +140,25 @@ describe("dashboard controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        data: expect.arrayContaining([
+        data: [
           expect.objectContaining({
-            id: expect.any(Number),
-            name: expect.any(String),
+            id: 1,
+            name: "Recyclerie Test Orgelet",
+            address: "123 Rue de la Recyclerie",
+            email: "recyclery.orgelet@test.com",
             stats: expect.objectContaining({
               currentMonth: expect.objectContaining({
-                transactions: expect.any(Number),
-                revenue: expect.any(Number),
+                transactions: 0,
+                revenue: 0,
+                sessions: 0,
+                // 0 / 0 in getMonthTransactions: a store with no sale gets NaN
+                averageTransaction: NaN,
               }),
+              items: { available: 0, sold: 0 },
+              growth: { revenue: 0 },
             }),
           }),
-        ]),
+        ],
       }),
     );
   });

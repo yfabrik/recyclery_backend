@@ -39,7 +39,7 @@ describe("auth controller functions", () => {
         data: expect.objectContaining({
           token: expect.any(String),
           user: expect.objectContaining({
-            id: expect.any(Number),
+            id: 1,
             username: "newuser",
             email: "newuser@test.com",
             role: "employee",
@@ -65,7 +65,10 @@ describe("auth controller functions", () => {
       status: jest.fn().mockReturnThis(),
     };
 
-    await expect(register(req, res, jest.fn())).rejects.toThrow();
+    await expect(register(req, res, jest.fn())).rejects.toMatchObject({
+      status: 409,
+      message: "Un utilisateur avec cet email ou nom d'utilisateur existe déjà",
+    });
   });
 
   it("should fail to register duplicate username", async () => {
@@ -84,7 +87,10 @@ describe("auth controller functions", () => {
       status: jest.fn().mockReturnThis(),
     };
 
-    await expect(register(req, res, jest.fn())).rejects.toThrow();
+    await expect(register(req, res, jest.fn())).rejects.toMatchObject({
+      status: 409,
+      message: "Un utilisateur avec cet email ou nom d'utilisateur existe déjà",
+    });
   });
 
   it("should login with valid credentials", async () => {
@@ -109,7 +115,7 @@ describe("auth controller functions", () => {
         data: expect.objectContaining({
           token: expect.any(String),
           user: expect.objectContaining({
-            id: expect.any(Number),
+            id: 1,
             username: "newuser",
             email: "newuser@test.com",
             role: "employee",
@@ -132,7 +138,10 @@ describe("auth controller functions", () => {
       json: jest.fn(),
     };
 
-    await expect(login(req, res, jest.fn())).rejects.toThrow();
+    await expect(login(req, res, jest.fn())).rejects.toMatchObject({
+      status: 401,
+      message: "Email ou mot de passe incorrect",
+    });
   });
 
   it("should fail to login with invalid password", async () => {
@@ -148,7 +157,10 @@ describe("auth controller functions", () => {
       json: jest.fn(),
     };
 
-    await expect(login(req, res, jest.fn())).rejects.toThrow();
+    await expect(login(req, res, jest.fn())).rejects.toMatchObject({
+      status: 401,
+      message: "Email ou mot de passe incorrect",
+    });
   });
 
   it("should get user profile with admin permissions", async () => {

@@ -39,7 +39,10 @@ describe("Recyclery Model", () => {
         opening_amount: 50,
         status: "open",
       });
-      await expect(recyclery.destroy()).rejects.toThrow();
+      await expect(recyclery.destroy()).rejects.toMatchObject({
+        status: 424,
+        message: "Impossible de supprimer la recyclerie car les caisses: \"Caisse Open\" sont ouvertes",
+      });
       const found = await Recyclery.findByPk(recyclery.id);
       expect(found).not.toBeNull();
     });

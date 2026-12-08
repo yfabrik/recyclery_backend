@@ -73,7 +73,15 @@ describe("transactionsStats by_category line totals", () => {
       }),
       res,
     );
-    expect(res.json).toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        message: "Transaction créée avec succès",
+        data: expect.objectContaining({
+          transaction: expect.objectContaining({ total_amount: lineTotal }),
+        }),
+      }),
+    );
     return category.id;
   };
 

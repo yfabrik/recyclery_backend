@@ -101,9 +101,10 @@ describe("putting a labeled item back in stock", () => {
     await tagItemAsAvailable(makeReq({ user, params: { id: item.id } }), res);
 
     expect(await statusOf(item)).toBe("available");
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.any(String) }),
-    );
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      message: "Article remis disponible",
+    });
   });
 
   it("refuses an item that is already available, and leaves it unchanged", async () => {

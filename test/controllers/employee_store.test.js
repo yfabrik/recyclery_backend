@@ -60,11 +60,13 @@ describe("employee_store controller functions", () => {
 
     await listEmployeeStore(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-        data: expect.any(Array),
-      }),
+    const { data } = res.json.mock.calls[0][0];
+    expect(data).toHaveLength(2);
+    expect(data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 1, nom: "Dupont", prenom: "Jean", stores: [] }),
+        expect.objectContaining({ id: 2, nom: "Martin", prenom: "Marie", stores: [] }),
+      ]),
     );
   });
 
@@ -80,12 +82,8 @@ describe("employee_store controller functions", () => {
 
     await getEmployeeStoreById(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-        data: expect.any(Array),
-      }),
-    );
+    // nothing is assigned yet; the assigned case is checked after the assign tests
+    expect(res.json).toHaveBeenCalledWith({ success: true, data: [] });
   });
 
   it("should list store employees", async () => {
@@ -100,12 +98,8 @@ describe("employee_store controller functions", () => {
 
     await listStoreEmployee(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.any(Array),
-        success: true,
-      }),
-    );
+    // the INNER JOIN on store 1 finds nobody before the assign tests
+    expect(res.json).toHaveBeenCalledWith({ success: true, data: [] });
   });
 
   it("should assign employee to store", async () => {
@@ -131,7 +125,19 @@ describe("employee_store controller functions", () => {
       expect.objectContaining({
         success: true,
         message: "Affectation créée avec succès",
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          nom: "Dupont",
+          prenom: "Jean",
+          email: "jean.dupont@test.com",
+          stores: [
+            expect.objectContaining({
+              id: 1,
+              name: "Recyclerie Test Orgelet",
+              is_primary: true,
+            }),
+          ],
+        }),
       }),
     );
   });
@@ -163,6 +169,37 @@ describe("employee_store controller functions", () => {
     );
   });
 
+  it("gets both store assignments of employee 1", async () => {
+    const res = { json: jest.fn() };
+    await getEmployeeStoreById(
+      { params: { employeeId: 1 }, user: { id: 1, role: "admin" } },
+      res,
+    );
+
+    const { data } = res.json.mock.calls[0][0];
+    expect(
+      data
+        .map(({ id, name, is_primary }) => ({ id, name, is_primary }))
+        .sort((a, b) => a.id - b.id),
+    ).toEqual([
+      { id: 1, name: "Recyclerie Test Orgelet", is_primary: true },
+      { id: 2, name: "Recyclerie Test Lons", is_primary: false },
+    ]);
+  });
+
+  it("lists only the employee assigned to store 1", async () => {
+    const res = { json: jest.fn() };
+    await listStoreEmployee(
+      { query: { storeId: 1 }, user: { id: 1, role: "admin" } },
+      res,
+    );
+
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      data: [expect.objectContaining({ id: 1, nom: "Dupont", prenom: "Jean" })],
+    });
+  });
+
   it("should fail to assign non-existent employee", async () => {
     const body = {
       employee_id: 999,
@@ -179,7 +216,10 @@ describe("employee_store controller functions", () => {
       status: jest.fn().mockReturnThis(),
     };
 
-    await expect(assignUserToStore(req, res)).rejects.toThrow();
+    await expect(assignUserToStore(req, res)).rejects.toMatchObject({
+      status: 404,
+      message: "Employé non trouvé",
+    });
   });
 
   it("should fail to assign employee to non-existent store", async () => {
@@ -198,7 +238,10 @@ describe("employee_store controller functions", () => {
       status: jest.fn().mockReturnThis(),
     };
 
-    await expect(assignUserToStore(req, res)).rejects.toThrow();
+    await expect(assignUserToStore(req, res)).rejects.toMatchObject({
+      status: 404,
+      message: "Magasin non trouvé",
+    });
   });
 
   it("should remove employee from specific store", async () => {
@@ -216,7 +259,7 @@ describe("employee_store controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        message: expect.stringContaining("supprimée"),
+        message: "Affectation(s) supprimée(s) avec succès",
       }),
     );
   });
@@ -236,7 +279,7 @@ describe("employee_store controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        message: expect.stringContaining("supprimée"),
+        message: "Affectation(s) supprimée(s) avec succès",
       }),
     );
   });
@@ -251,6 +294,9 @@ describe("employee_store controller functions", () => {
       json: jest.fn(),
     };
 
-    await expect(removeEmployeeStore(req, res)).rejects.toThrow();
+    await expect(removeEmployeeStore(req, res)).rejects.toMatchObject({
+      status: 404,
+      message: "Employé non trouvé",
+    });
   });
 });

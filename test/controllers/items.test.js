@@ -5,7 +5,7 @@ import {
   deleteLabeledItem,
   listLabeledItem,
 } from "../../src/v1/controllers/items";
-const { Recyclery, Category, User } = db;
+const { Recyclery, Category, User, LabeledItem } = db;
 
 beforeAll(async () => {
   await db.sequelize.sync({ force: true });
@@ -65,7 +65,7 @@ describe("item controller functions", () => {
         message: "Article créé avec succès",
         data: [
           expect.objectContaining({
-            id: expect.any(Number),
+            id: 1,
             description:
               "Ordinateur portable Dell Latitude E5420, Intel Core i5, 8GB RAM, 500GB HDD, écran 14 pouces",
             category_id: 1,
@@ -148,15 +148,35 @@ describe("item controller functions", () => {
 
     await listLabeledItem(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.any(Array),
-        success: true,
-      }),
+    const payload = res.json.mock.calls[0][0];
+    expect(payload.success).toBe(true);
+    expect(payload.data.map((item) => item.id).sort((a, b) => a - b)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+    expect(payload.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 1,
+          description:
+            "Ordinateur portable Dell Latitude E5420, Intel Core i5, 8GB RAM, 500GB HDD, écran 14 pouces",
+        }),
+        expect.objectContaining({ id: 5, description: "Item with expanded category" }),
+      ]),
     );
+    expect(payload.pagination).toMatchObject({ total: 5 });
   });
 
   it("should list items filtered by category", async () => {
+    // an item in another category, which the filter must leave out
+    const meubles = await Category.create({ name: "Meubles" });
+    const other = await LabeledItem.create({
+      description: "Chaise",
+      category_id: meubles.id,
+      recyclery_id: 1,
+      created_by: 1,
+      price: 5,
+    });
+
     const req = {
       query: {
         store_id: 1,
@@ -171,12 +191,13 @@ describe("item controller functions", () => {
 
     await listLabeledItem(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.any(Array),
-        success: true,
-      }),
-    );
+    const payload = res.json.mock.calls[0][0];
+    expect(payload.success).toBe(true);
+    expect(payload.data.map((item) => item.id).sort((a, b) => a - b)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+    expect(payload.data.map((item) => item.id)).not.toContain(other.id);
+    expect(payload.data.every((item) => item.category_id === 1)).toBe(true);
   });
 
   it.skip("should list items with search query", async () => {
@@ -196,7 +217,13 @@ describe("item controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Array),
+        data: [
+          expect.objectContaining({
+            id: 1,
+            description:
+              "Ordinateur portable Dell Latitude E5420, Intel Core i5, 8GB RAM, 500GB HDD, écran 14 pouces",
+          }),
+        ],
         success: true,
       }),
     );

@@ -127,6 +127,11 @@ describe("listTasks: include=timeRanges", () => {
   });
 
   it("still rejects an unknown include value", async () => {
-    await expect(list("timeRanges,nope")).rejects.toThrow();
+    await expect(list("timeRanges,nope")).rejects.toMatchObject({
+      name: "ZodError",
+      issues: [
+        expect.objectContaining({ code: "invalid_value", path: ["include", 1] }),
+      ],
+    });
   });
 });

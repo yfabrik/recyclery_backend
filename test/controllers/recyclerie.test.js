@@ -40,9 +40,20 @@ describe("recyclery controller functions", () => {
 
     await createRecyclerie(req, res);
 
+    expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        success: true,
+        data: expect.objectContaining({
+          id: 1,
+          name: "Recyclerie Test Orgelet",
+          address: "123 Rue de la Recyclerie",
+          phone: "+33 1 23 45 67 89",
+          email: "recyclery.orgelet@test.com",
+          city: "Orgelet",
+          postal_code: "39270",
+          is_active: true,
+        }),
         message: "Recyclerie créée avec succès",
       }),
     );
@@ -61,7 +72,21 @@ describe("recyclery controller functions", () => {
     await listRecycleries(req, res);
 
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.any(Array) }),
+      expect.objectContaining({
+        success: true,
+        data: [
+          expect.objectContaining({
+            id: 1,
+            name: "Recyclerie Test Orgelet",
+            address: "123 Rue de la Recyclerie",
+            email: "recyclery.orgelet@test.com",
+            city: "Orgelet",
+            postal_code: "39270",
+            is_active: true,
+            manager_id: null,
+          }),
+        ],
+      }),
     );
   });
 
@@ -79,7 +104,15 @@ describe("recyclery controller functions", () => {
     await detailRecyclerie(req, res);
 
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.any(Object) }),
+      expect.objectContaining({
+        success: true,
+        data: expect.objectContaining({
+          id: 1,
+          name: "Recyclerie Test Orgelet",
+          email: "recyclery.orgelet@test.com",
+          caisses: [],
+        }),
+      }),
     );
   });
 
@@ -120,7 +153,10 @@ describe("recyclery controller functions", () => {
         }),
         res,
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({
+      name: "SequelizeUniqueConstraintError",
+      fields: ["name"],
+    });
   });
 
   it("trims store name on create", async () => {

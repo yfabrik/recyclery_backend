@@ -60,9 +60,17 @@ describe("caisseSessions controller functions", () => {
 
     await openCashSession(req, res);
 
+    expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          cash_register_id: 1,
+          user_id: 1,
+          opening_amount: 500,
+          status: "open",
+          closed_at: null,
+        }),
         success: true,
       }),
     );
@@ -89,7 +97,22 @@ describe("caisseSessions controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          cash_register_id: 1,
+          user_id: 1,
+          opening_amount: 500,
+          status: "open",
+          CashRegister: expect.objectContaining({
+            id: 1,
+            name: "Caisse Principale",
+          }),
+          User: expect.objectContaining({
+            id: 1,
+            username: "cashier1",
+          }),
+          SalesTransactions: [],
+        }),
         success: true,
       }),
     );
@@ -112,7 +135,11 @@ describe("caisseSessions controller functions", () => {
       status: jest.fn().mockReturnThis(),
     };
 
-    await expect(openCashSession(req, res)).rejects.toThrow();
+    await expect(openCashSession(req, res)).rejects.toMatchObject({
+      name: "ConflictError",
+      status: 409,
+      message: "Une session de caisse est déjà ouverte",
+    });
   });
 
   it("should list open sessions for caisse 1", async () => {
@@ -137,12 +164,22 @@ describe("caisseSessions controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          cash_register_id: 1,
+          user_id: 1,
+          opening_amount: 500,
+          status: "open",
+          CashRegister: expect.objectContaining({
+            id: 1,
+            name: "Caisse Principale",
+          }),
+        }),
         success: true,
       }),
     );
   });
-  it.skip("should list sessions for caisse 1", async () => {
+  it("should list sessions for caisse 1", async () => {
     const body = {
       cash_register_id: 1,
       store_id: 1,
@@ -164,7 +201,16 @@ describe("caisseSessions controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Array),
+        data: [
+          expect.objectContaining({
+            id: 1,
+            cash_register_id: 1,
+            user_id: 1,
+            status: "open",
+            transactions_count: 0,
+            total_sales: 0,
+          }),
+        ],
         success: true,
       }),
     );
@@ -181,16 +227,11 @@ describe("caisseSessions controller functions", () => {
       status: jest.fn().mockReturnThis(),
     };
 
-    // Note: The actual implementation may allow deletion, but if it doesn't, this test will catch it
-    // Adjust based on actual business logic
-    try {
-      await deleteCaisse(req, res);
-      // If deletion succeeds, verify the response
-      expect(res.json).toHaveBeenCalled();
-    } catch (error) {
-      // If deletion fails due to open session, that's expected
-      expect(error).toBeDefined();
-    }
+    await expect(deleteCaisse(req, res)).rejects.toMatchObject({
+      name: "FailedDependencyError",
+      status: 424,
+      message: "Impossible de supprimer une caisse avec des sessions ouvertes",
+    });
   });
 
   it("calculates expected_amount from opening plus cash sales", async () => {
@@ -272,8 +313,8 @@ describe("caisseSessions controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        expected_amount: expect.any(Number),
-        difference_amount: expect.any(Number),
+        expected_amount: 200,
+        difference_amount: 0,
         message: "Session fermée avec succès",
       }),
     );
@@ -292,6 +333,10 @@ describe("caisseSessions controller functions", () => {
       status: jest.fn().mockReturnThis(),
     };
 
-    await expect(closeCashSession(req, res)).rejects.toThrow();
+    await expect(closeCashSession(req, res)).rejects.toMatchObject({
+      name: "NotFoundError",
+      status: 404,
+      message: "Session not found or already closed",
+    });
   });
 });

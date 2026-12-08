@@ -66,7 +66,10 @@ describe("CashRegister Model", () => {
         opening_amount: 0,
         status: "open",
       });
-      await expect(cr.destroy()).rejects.toThrow();
+      await expect(cr.destroy()).rejects.toMatchObject({
+        status: 424,
+        message: "Impossible de supprimer une caisse avec des sessions ouvertes",
+      });
       const found = await CashRegister.findByPk(cr.id);
       expect(found).not.toBeNull();
     });

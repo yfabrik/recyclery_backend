@@ -51,11 +51,15 @@ describe("dons controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        message: expect.any(String),
+        message: "Don enregistré avec succès",
         data: expect.objectContaining({
-          id: expect.any(Number),
+          id: 1,
           donor_name: "MarieMartin",
-          estimated_value: expect.any(Number),
+          item_description: "Table en bois massif, 4 chaises, état correct",
+          estimated_value: 150,
+          weight: 50,
+          status: "pending",
+          received_by: 1,
         }),
       }),
     );
@@ -78,7 +82,16 @@ describe("dons controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        data: expect.any(Array),
+        data: [
+          expect.objectContaining({
+            id: 1,
+            donor_name: "MarieMartin",
+            item_description: "Table en bois massif, 4 chaises, état correct",
+            status: "pending",
+            received_by: 1,
+            User: expect.objectContaining({ id: 1 }),
+          }),
+        ],
       }),
     );
   });

@@ -7,7 +7,7 @@ import tseslint from "typescript-eslint";
 
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', '**/package-lock.json']),
   {
     files: ["**/*.{js,mjs,cjs}"],
     plugins: { js },
@@ -20,8 +20,16 @@ export default defineConfig([
   },
   {
     files: ["**/*.json"],
+    ignores: ["**/tsconfig*.json", "**/.fallowrc.json"],
     plugins: { json },
     language: "json/json",
+    extends: ["json/recommended"],
+  },
+  {
+    files: ["**/tsconfig*.json", "**/.fallowrc.json"],
+    plugins: { json },
+    language: "json/jsonc",
+    languageOptions: { allowTrailingCommas: true },
     extends: ["json/recommended"],
   },
   {
@@ -58,6 +66,10 @@ export default defineConfig([
     rules: {
       ...jest.configs["flat/recommended"].rules,
       "jest/prefer-expect-assertions": "off",
+      "jest/expect-expect": [
+        "warn",
+        { assertFunctionNames: ["expect", "expectHttpError"] },
+      ],
     },
   },
   // {

@@ -61,6 +61,7 @@ describe("store_hours controller functions", () => {
       expect.objectContaining({
         data: { id: 1 },
         success: true,
+        message: "Horaires créés avec succès",
       }),
     );
   });
@@ -79,13 +80,21 @@ describe("store_hours controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.arrayContaining([
-          expect.objectContaining({
-            id: expect.any(Number),
-            day_of_week: expect.any(Number),
-            name: expect.any(String),
-          }),
-        ]),
+        data: [
+          {
+            id: 1,
+            name: "vente-Recyclerie Test Orgelet",
+            day_of_week: 1,
+            is_open: true,
+            open_time: "09:00",
+            close_time: "18:00",
+            is_24h: false,
+            notes: "",
+            store_id: 1,
+            createdAt: expect.any(String),
+            updatedAt: expect.any(String),
+          },
+        ],
         success: true,
       }),
     );
@@ -112,7 +121,13 @@ describe("store_hours controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        horaire: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          category: "vente",
+          name: "vente-Recyclerie Test Orgelet",
+          store_id: 1,
+          day_of_week: 2,
+        }),
         success: true,
         message: "Horaires mis à jour avec succès",
       }),
@@ -131,8 +146,9 @@ describe("store_hours controller functions", () => {
 
     await removeHoraires(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ success: true }),
-    );
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      message: "Planning supprimé avec succès",
+    });
   });
 });

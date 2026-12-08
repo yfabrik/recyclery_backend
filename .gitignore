@@ -1,7 +1,21 @@
 node_modules
 database/
 .env
+.env.prod
+.env.replica
+secrets/
+id_rsa
+id_ed25519
+*.pem
 *.log
 dist/
 db-test/
 coverage/
+.claude
+pg_data
+.scratch
+.fallow/
+
+# stryker temp files
+.stryker-tmp
+tsconfig.tsbuildinfo

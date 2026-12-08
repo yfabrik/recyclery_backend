@@ -8,7 +8,7 @@ import {
   updateCollectionPoint,
 } from "../../src/v1/controllers/collectionPoints";
 import { makeReq, makeRes } from "./helpers.js";
-const { User } = db;
+const { User, CollectionPoint } = db;
 
 beforeAll(async () => {
   await db.sequelize.sync({ force: true });
@@ -53,7 +53,7 @@ describe("collection points controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          id: expect.any(Number),
+          id: 1,
           name: "Point de collecte Centre-ville",
           city: "Orgelet",
         }),
@@ -76,7 +76,9 @@ describe("collection points controller functions", () => {
         }),
         res,
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({
+      name: "SequelizeUniqueConstraintError",
+    });
   });
 
   it("trims collection point name on create", async () => {
@@ -143,7 +145,19 @@ describe("collection points controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          name: "Point de collecte Centre-ville",
+          address: "45 Avenue Principale",
+          city: "Orgelet",
+          postal_code: "39270",
+          contact_person: "JeanDupont",
+          contact_email: "collecte.centreville@test.com",
+          type: "standard",
+          notes: "Point de collecte principal - accès facile",
+          Recyclery: null,
+          TaskSchedules: [],
+        }),
         success: true,
       }),
     );
@@ -195,12 +209,14 @@ describe("collection points controller functions", () => {
 
     await listCollectionPoints(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.any(Array),
-        success: true,
-      }),
-    );
+    const payload = res.json.mock.calls[0][0];
+    expect(payload.success).toBe(true);
+    expect(payload.data).toHaveLength(3);
+    expect(payload.data.map((point) => point.name).sort()).toEqual([
+      "Autre point",
+      "Point de collecte Centre-ville Mise à jour",
+      "Trimmed Point",
+    ]);
   });
 
   it("should delete point 1", async () => {
@@ -218,9 +234,10 @@ describe("collection points controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.any(String),
+        message: "Point de collecte supprimé avec succès",
         success: true,
       }),
     );
+    expect(await CollectionPoint.findByPk(1)).toBeNull();
   });
 });

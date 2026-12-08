@@ -73,11 +73,15 @@ describe("arrival controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          id: expect.any(Number),
+          id: 1,
           category_id: 1,
           subcategory_id: 2,
           weight: 15.5,
+          arrival_date: "2026-01-28T10:00:00.000Z",
           source_type: "point",
+          collection_point_id: 1,
+          notes: "Collecte matin - bon état général",
+          processed_by: 1,
         }),
         success: true,
         message: "Arrivage créé avec succès",
@@ -113,7 +117,14 @@ describe("arrival controller functions", () => {
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 2,
+          weight: 8.2,
+          source_type: "apport",
+          source_details: "Donation directe d'un particulier",
+          notes: "Meubles en bon état",
+          collection_point_id: null,
+        }),
         success: true,
       }),
     );
@@ -131,18 +142,17 @@ describe("arrival controller functions", () => {
 
     await listArrivals(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.arrayContaining([
-          expect.objectContaining({
-            id: expect.any(Number),
-            weight: expect.any(Number),
-            source_type: expect.any(String),
-          }),
-        ]),
-        success: true,
-      }),
-    );
+    const { data, pagination, success } = res.json.mock.calls[0][0];
+    expect(success).toBe(true);
+    expect(pagination).toMatchObject({ total: 2 });
+    expect(
+      data
+        .map(({ id, weight, source_type }) => ({ id, weight, source_type }))
+        .sort((a, b) => a.id - b.id),
+    ).toEqual([
+      { id: 1, weight: 15.5, source_type: "point" },
+      { id: 2, weight: 8.2, source_type: "apport" },
+    ]);
   });
 
   it("should list arrivals filtered by source type", async () => {
@@ -157,18 +167,12 @@ describe("arrival controller functions", () => {
 
     await listArrivals(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.any(Array),
-        success: true,
-      }),
+    // The first test created a "point" arrival, so the list is never empty:
+    // the set holds "point" and nothing else.
+    const { data } = res.json.mock.calls[0][0];
+    expect(new Set(data.map((arr) => arr.source_type))).toEqual(
+      new Set(["point"]),
     );
-    const response = res.json.mock.calls[0][0];
-    if (response.data.length > 0) {
-      expect(
-        response.data.every((arr) => arr.source_type === "point"),
-      ).toBe(true);
-    }
   });
 
   it("should find arrival by id", async () => {
@@ -188,7 +192,15 @@ describe("arrival controller functions", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           id: 1,
-          weight: expect.any(Number),
+          weight: 15.5,
+          source_type: "point",
+          collection_point_id: 1,
+          categorie: expect.objectContaining({ id: 1, name: "Électronique" }),
+          subcategorie: expect.objectContaining({ id: 2, name: "Mobilier" }),
+          CollectionPoint: expect.objectContaining({
+            id: 1,
+            name: "Point de collecte Centre-ville",
+          }),
         }),
         success: true,
       }),
@@ -226,6 +238,27 @@ describe("arrival controller functions", () => {
         message: "Arrivage mis à jour avec succès",
       }),
     );
+    const arrival = await Arrival.findByPk(1);
+    expect(arrival.source_type).toBe("point")
+    expect(arrival.collection_point_id).toBe(1)
+    expect(arrival.weight).toBe(20);
+    expect(arrival.notes).toBe("Mise à jour - poids corrigé");
+
+    const sourceTypeChangeReq = {
+      query: {},
+      user: { id: 1, role: "admin" },
+      params: { id: 1 },
+      body: {
+        ...body,
+        source_type: "apport",
+      },
+    };
+
+    await updateArrival(sourceTypeChangeReq, res);
+
+    const arrivalAfterSourceTypeChange = await Arrival.findByPk(1);
+    expect(arrivalAfterSourceTypeChange.source_type).toBe("apport");
+    expect(arrivalAfterSourceTypeChange.collection_point_id).toBeNull();
   });
 
   it("should delete arrival", async () => {
@@ -247,6 +280,7 @@ describe("arrival controller functions", () => {
         message: "Arrivage supprimé avec succès",
       }),
     );
+    expect(await Arrival.findByPk(1)).toBeNull();
   });
 
   it("should fail to find non-existent arrival", async () => {
@@ -260,50 +294,28 @@ describe("arrival controller functions", () => {
       json: jest.fn(),
     };
 
-    await expect(detailArrival(req, res)).rejects.toThrow();
+    await expectHttpError(() => detailArrival(req, res), 404);
   });
 
+  // Arrival 1 was deleted above: only arrival 2 (2026-01-28) is left.
+  const listIds = async (query) => {
+    const res = makeRes();
+    await listArrivals(makeReq({ query }), res);
+    return res.json.mock.calls[0][0].data.map((arr) => arr.id);
+  };
+
   it("should list arrivals filtered by date range", async () => {
-    const req = {
-      query: {
-        date_from: "2026-01-01",
-        date_to: "2026-01-31",
-      },
-      user: { id: 1, role: "admin" },
-    };
-
-    const res = {
-      json: jest.fn(),
-    };
-
-    await listArrivals(req, res);
-
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.any(Array),
-        success: true,
-      }),
-    );
+    expect(
+      await listIds({ date_from: "2026-01-01", date_to: "2026-01-31" }),
+    ).toEqual([2]);
+    expect(
+      await listIds({ date_from: "2026-02-01", date_to: "2026-02-28" }),
+    ).toEqual([]);
   });
 
   it("should list arrivals filtered by category", async () => {
-    const req = {
-      query: { category_id: 1 },
-      user: { id: 1, role: "admin" },
-    };
-
-    const res = {
-      json: jest.fn(),
-    };
-
-    await listArrivals(req, res);
-
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.any(Array),
-        success: true,
-      }),
-    );
+    expect(await listIds({ category_id: 1 })).toEqual([2]);
+    expect(await listIds({ category_id: 999 })).toEqual([]);
   });
 
   it("rejects arrival without subcategory when parent has children", async () => {
@@ -342,7 +354,7 @@ describe("arrival controller functions", () => {
         }),
         res,
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow("si source = point,collection point requis");
   });
 
   it("rejects point source with fake collection_point_id", async () => {
@@ -414,6 +426,61 @@ describe("arrival controller functions", () => {
     expect(listRes.json.mock.calls[0][0].data).toEqual([
       expect.objectContaining({ source_type: "distributor_store", weight: 4 }),
     ]);
+  });
+
+  it("should list arrivals filtered by collection_point_id", async () => {
+    const otherPoint = await CollectionPoint.create({
+      name: "Point de collecte Nord",
+      address: "12 Rue du Nord",
+      city: "Orgelet",
+      postal_code: "39270",
+    });
+
+    const firstRes = makeRes();
+    await createArrival(
+      makeReq({
+        body: {
+          category_id: 1,
+          subcategory_id: 2,
+          weight: 6,
+          arrival_date: new Date("2026-02-04"),
+          arrival_time: "10:00",
+          source_type: "point",
+          collection_point_id: 1,
+        },
+      }),
+      firstRes,
+    );
+    const firstId = firstRes.json.mock.calls[0][0].data.id;
+
+    const secondRes = makeRes();
+    await createArrival(
+      makeReq({
+        body: {
+          category_id: 1,
+          subcategory_id: 2,
+          weight: 7,
+          arrival_date: new Date("2026-02-05"),
+          arrival_time: "10:00",
+          source_type: "point",
+          collection_point_id: otherPoint.id,
+        },
+      }),
+      secondRes,
+    );
+    const secondId = secondRes.json.mock.calls[0][0].data.id;
+
+    expect(await listIds({ collection_point_id: 1 })).toEqual([firstId]);
+    expect(await listIds({ collection_point_id: otherPoint.id })).toEqual([
+      secondId,
+    ]);
+    expect(await listIds({ collection_point_id: 999 })).toEqual([]);
+  });
+
+  it("should list arrivals filtered by status", async () => {
+    expect(await listIds({ status: "received" })).toEqual(
+      expect.arrayContaining(await listIds({})),
+    );
   });
 });
 

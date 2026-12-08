@@ -55,8 +55,21 @@ describe("tasks controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          name: "Nettoyage et tri des arrivages",
+          description:
+            "Trier et nettoyer les articles reçus ce matin, vérifier leur état",
+          category: "custom",
+          priority: "medium",
+          location: "Entrepôt principal",
+          notes: "Tâche importante pour maintenir la qualité des articles",
+          status: "pending",
+          // taskDataSchema has no hourly_rate: the 12.5 sent above is dropped
+          hourly_rate: null,
+        }),
         success: true,
+        message: "Tâche créée avec succès",
       }),
     );
   });
@@ -76,7 +89,19 @@ describe("tasks controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          name: "Nettoyage et tri des arrivages",
+          description:
+            "Trier et nettoyer les articles reçus ce matin, vérifier leur état",
+          category: "custom",
+          priority: "medium",
+          location: "Entrepôt principal",
+          notes: "Tâche importante pour maintenir la qualité des articles",
+          status: "pending",
+          // taskDataSchema has no hourly_rate: the 12.5 sent above is dropped
+          hourly_rate: null,
+        }),
         success: true,
       }),
     );
@@ -97,7 +122,13 @@ describe("tasks controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Array),
+        data: [
+          expect.objectContaining({
+            id: 1,
+            name: "Nettoyage et tri des arrivages",
+            category: "custom",
+          }),
+        ],
         success: true,
       }),
     );
@@ -123,7 +154,7 @@ describe("tasks controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.any(String),
+        message: "Employé assigné avec succès",
         success: true,
       }),
     );
@@ -143,13 +174,13 @@ describe("tasks controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Array),
+        data: [expect.objectContaining({ id: 1 })],
         success: true,
       }),
     );
   });
 
-  it.skip("should remove user 1 from task 1 ", async () => {
+  it.skip("should remove user 1 from task 1", async () => {
     const req = {
       params: { taskId: 1, employeeId: 1 },
 
@@ -163,10 +194,9 @@ describe("tasks controller functions", () => {
 
     await removeUserFromTask(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-      }),
-    );
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      message: "Employé retiré avec succès",
+    });
   });
 });

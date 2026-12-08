@@ -1,0 +1,44 @@
+{
+  // This file is JSONC: fallow reads these comments; generic JSON tools may not.
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "entry": [
+    "src/index.{ts,tsx,js,jsx}",
+    "src/main.{ts,tsx,js,jsx}"
+  ],
+  "supportEntry": [
+    "test/**/*.{ts,tsx,js,jsx}",
+    "src/migrations/**/*.{js,cjs}",
+    "src/current_migrations/**/*.{js,cjs}",
+    "src/future_migrations/**/*.{js,cjs}",
+    "src/seeders/**/*.{js,cjs}",
+    "scripts/**/*",
+    "src/scripts/*"
+  ],
+  "duplicates": {
+    // Hide pair-only clones; focus on widespread copy-paste
+    // worth refactoring. Lower to 2 to report every duplicate pair.
+    "minOccurrences": 3
+    // Common additions (uncomment to enable):
+    // "ignore": [
+    //   "**/lib/**",          // for repos that publish transpiled output to lib/
+    //   "**/legacy/**",       // for repos with legacy-build artifacts
+    //   "**/__generated__/**", // Relay, GraphQL Code Generator
+    //   "**/generated/**"     // OpenAPI, Protobuf codegen
+    // ]
+  },
+  "ignorePatterns":[
+    "src/migrations/**/*.{js,cjs}",
+    "src/current_migrations/**/*.{js,cjs}",
+    "src/future_migrations/**/*.{js,cjs}",
+  ],
+  "ignoreDependencies":[
+    "@jest/globals",
+    "mariadb"
+  ],
+  "ignoreExports": [
+    {"file": "src/v1/routes/*","exports": ["router"]}
+  ],
+  "rules": {
+    "unused-dependencies": "warn"
+  }
+}

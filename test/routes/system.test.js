@@ -87,7 +87,10 @@ describe("GET /api/system/database", () => {
       usedBytes: null,
       diskBytes: null,
     });
-    expect(logError).toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith(
+      "Could not read the sqlite database size:",
+      expect.objectContaining({ message: "disk I/O error" }),
+    );
   });
 
   it("gives an admin the database type and version", async () => {

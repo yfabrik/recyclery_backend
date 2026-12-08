@@ -37,11 +37,9 @@ describe("employees controller functions", () => {
 
     await listEmployees(req, res);
 
+    // only a store is seeded; the created employee is listed further down
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-        data: expect.any(Array),
-      }),
+      expect.objectContaining({ success: true, data: [] }),
     );
   });
 
@@ -71,11 +69,30 @@ describe("employees controller functions", () => {
         success: true,
         message: "employee ajouté",
         data: expect.objectContaining({
-          id: expect.any(Number),
+          id: 1,
           nom: "Dupont",
           prenom: "Jean",
           email: "jean.dupont@test.com",
         }),
+      }),
+    );
+  });
+
+  it("lists the created employee", async () => {
+    const res = { json: jest.fn() };
+    await listEmployees({ query: {}, user: { id: 1, role: "admin" } }, res);
+
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        data: [
+          expect.objectContaining({
+            id: 1,
+            nom: "Dupont",
+            prenom: "Jean",
+            email: "jean.dupont@test.com",
+          }),
+        ],
       }),
     );
   });
@@ -94,7 +111,13 @@ describe("employees controller functions", () => {
       status: jest.fn().mockReturnThis(),
     };
 
-    await expect(createEmployee(req, res)).rejects.toThrow();
+    await expect(createEmployee(req, res)).rejects.toMatchObject({
+      name: "ZodError",
+      issues: [
+        expect.objectContaining({ path: ["nom"], message: "nom requis" }),
+        expect.objectContaining({ path: ["prenom"], message: "prenom requis" }),
+      ],
+    });
   });
 
   it("should update an employee", async () => {
@@ -144,7 +167,10 @@ describe("employees controller functions", () => {
       json: jest.fn(),
     };
 
-    await expect(updateEmployee(req, res)).rejects.toThrow();
+    await expect(updateEmployee(req, res)).rejects.toMatchObject({
+      status: 404,
+      message: "employée pas trouvé",
+    });
   });
 
   it("should delete an employee", async () => {
@@ -196,6 +222,9 @@ describe("employees controller functions", () => {
       json: jest.fn(),
     };
 
-    await expect(deleteEmployee(req, res)).rejects.toThrow();
+    await expect(deleteEmployee(req, res)).rejects.toMatchObject({
+      status: 404,
+      message: "employée pas trouvé",
+    });
   });
 });

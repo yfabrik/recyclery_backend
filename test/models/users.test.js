@@ -59,7 +59,10 @@ describe("User Model", () => {
           email: "unique@example.com",
           password: "xxx",
         }),
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({
+        name: "SequelizeUniqueConstraintError",
+        fields: ["email"],
+      });
     });
   });
 });

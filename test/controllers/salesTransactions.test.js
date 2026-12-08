@@ -376,8 +376,12 @@ describe("salesTransactions controller gift card/refund flows", () => {
     await createTransaction(req, res);
 
     const payload = res.json.mock.calls[0][0];
-    expect(payload.success).toBe(true);
-    expect(payload.data.id).toBeDefined();
+    expect(payload).toMatchObject({
+      success: true,
+      message: "Transaction créée avec succès",
+      data: { transaction: { total_amount: 25, payment_method: "mixed" } },
+    });
+    expect(payload.data.id).toBe(payload.data.transaction.id);
 
     const createdPayments = await TransactionPayment.findAll({
       where: { sales_transaction_id: payload.data.id },
@@ -421,7 +425,15 @@ describe("salesTransactions controller gift card/refund flows", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        data: expect.objectContaining({ id: expect.any(Number) }),
+        message: "Transaction créée avec succès",
+        // the sale id depends on how many sales ran before in this file
+        data: expect.objectContaining({
+          id: expect.any(Number),
+          transaction: expect.objectContaining({
+            total_amount: 80,
+            payment_method: "mixed",
+          }),
+        }),
       }),
     );
 

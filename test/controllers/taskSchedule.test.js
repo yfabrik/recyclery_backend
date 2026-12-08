@@ -68,12 +68,8 @@ describe("taskSchedule controller functions", () => {
 
     await listSchedules(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-        data: expect.any(Array),
-      }),
-    );
+    // beforeAll seeds a Task, not a TaskSchedule; the created one is listed below
+    expect(res.json).toHaveBeenCalledWith({ success: true, data: [] });
   });
 
   it("should list schedules filtered by category", async () => {
@@ -89,12 +85,7 @@ describe("taskSchedule controller functions", () => {
 
     await listSchedules(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-        data: expect.any(Array),
-      }),
-    );
+    expect(res.json).toHaveBeenCalledWith({ success: true, data: [] });
   });
 
   it("should create a schedule", async () => {
@@ -131,11 +122,60 @@ describe("taskSchedule controller functions", () => {
         success: true,
         message: "Planning créé avec succès",
         data: expect.objectContaining({
-          id: expect.any(Number),
+          id: 1,
+          name: "custom",
           category: "custom",
+          store_id: 1,
+          notes: "Tâche de nettoyage programmée",
+          recurrence_pattern: "weekly",
+          is_recurring: true,
         }),
       }),
     );
+  });
+
+  it("lists the created schedule", async () => {
+    const res = { json: jest.fn() };
+    await listSchedules(
+      {
+        query: {},
+        originalUrl: "/api/task-schedules",
+        user: { id: 1, role: "admin" },
+      },
+      res,
+    );
+
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      data: [expect.objectContaining({ id: 1, category: "custom", store_id: 1 })],
+    });
+  });
+
+  it("filters schedules by category", async () => {
+    const custom = { json: jest.fn() };
+    await listSchedules(
+      {
+        query: { category: "custom" },
+        originalUrl: "/api/task-schedules",
+        user: { id: 1, role: "admin" },
+      },
+      custom,
+    );
+    expect(custom.json).toHaveBeenCalledWith({
+      success: true,
+      data: [expect.objectContaining({ id: 1, category: "custom" })],
+    });
+
+    const point = { json: jest.fn() };
+    await listSchedules(
+      {
+        query: { category: "point" },
+        originalUrl: "/api/task-schedules",
+        user: { id: 1, role: "admin" },
+      },
+      point,
+    );
+    expect(point.json).toHaveBeenCalledWith({ success: true, data: [] });
   });
 
   it.skip("should find schedule by id", async () => {
@@ -216,7 +256,12 @@ describe("taskSchedule controller functions", () => {
   it("should fail to update non-existent schedule", async () => {
     const req = {
       params: { id: 999 },
+      // a valid body, so the update reaches the lookup instead of failing validation
       body: {
+        scheduled_date: new Date("2026-02-11T09:00:00Z"),
+        start_time: new Date("2026-02-11T09:00:00Z"),
+        end_time: new Date("2026-02-11T18:00:00Z"),
+        category: "point",
         status: "completed",
       },
       user: { id: 1, role: "admin" },
@@ -226,7 +271,10 @@ describe("taskSchedule controller functions", () => {
       json: jest.fn(),
     };
 
-    await expect(updateSchedule(req, res)).rejects.toThrow();
+    await expect(updateSchedule(req, res)).rejects.toMatchObject({
+      status: 404,
+      message: "Planning non trouvé",
+    });
   });
 
   it.skip("should get employee schedule", async () => {
@@ -245,7 +293,7 @@ describe("taskSchedule controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        data: expect.any(Array),
+        data: [expect.objectContaining({ id: 1, category: "point" })],
       }),
     );
   });
@@ -269,7 +317,7 @@ describe("taskSchedule controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        data: expect.any(Array),
+        data: [expect.objectContaining({ id: 1, category: "point" })],
       }),
     );
   });
@@ -289,10 +337,8 @@ describe("taskSchedule controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        stats: expect.objectContaining({
-          overview: expect.any(Object),
-          topTasks: expect.any(Array),
-          topEmployees: expect.any(Array),
+        data: expect.objectContaining({
+          overview: expect.objectContaining({ total_schedules: 1 }),
         }),
       }),
     );
@@ -352,6 +398,9 @@ describe("taskSchedule controller functions", () => {
       json: jest.fn(),
     };
 
-    await expect(deleteSchedule(req, res)).rejects.toThrow();
+    await expect(deleteSchedule(req, res)).rejects.toMatchObject({
+      status: 404,
+      message: "Planning non trouvé",
+    });
   });
 });

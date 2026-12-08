@@ -52,13 +52,14 @@ let orgelet;
 let lons;
 let vaisselle;
 let assiettes;
+let plates;
 let verres;
 let textile;
 
 beforeAll(async () => {
   vaisselle = await createCategory({ name: "Vaisselle" });
   assiettes = await createCategory({ name: "Assiettes", parent_id: vaisselle.id });
-  const plates = await createCategory({ name: "Assiettes plates", parent_id: assiettes.id });
+  plates = await createCategory({ name: "Assiettes plates", parent_id: assiettes.id });
   verres = await createCategory({ name: "Verres", parent_id: vaisselle.id });
   textile = await createCategory({ name: "Textile" });
   const disparue = await createCategory({ name: "Disparue" });
@@ -272,7 +273,7 @@ describe("GET /sales-transactions/analytics/categories?parent_id", () => {
     // Sold 2 × 5 − 10 % = 9, refunded 1 at 4.5.
     expect(res.body.data.current.categories).toEqual([
       {
-        category_id: expect.any(Number),
+        category_id: plates.id,
         name: "Assiettes plates",
         has_subcategories: false,
         net_revenue: 4.5,

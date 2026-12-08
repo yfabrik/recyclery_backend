@@ -55,9 +55,16 @@ describe("waste controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        message: expect.any(String),
+        message: "Sortie de déchets créée avec succès",
         data: expect.objectContaining({
-          id: expect.any(Number),
+          id: 1,
+          disposal_type: "landfill",
+          weight_kg: 125.5,
+          category_id: 1,
+          subcategory_id: 2,
+          created_by: 1,
+          transport_company: "Transport Vert",
+          notes: "Déchets non recyclables - envoi vers décharge agréée",
         }),
       }),
     );
@@ -79,7 +86,21 @@ describe("waste controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          disposal_type: "landfill",
+          weight_kg: 125.5,
+          category_id: 1,
+          subcategory_id: 2,
+          created_by: 1,
+          transport_company: "Transport Vert",
+          notes: "Déchets non recyclables - envoi vers décharge agréée",
+          category: expect.objectContaining({ id: 1, name: "Déchets électroniques" }),
+          subcategory: expect.objectContaining({
+            id: 2,
+            name: "Déchets non recyclables",
+          }),
+        }),
       }),
     );
   });
@@ -100,7 +121,9 @@ describe("waste controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        data: expect.any(Array),
+        data: [
+          expect.objectContaining({ id: 1, disposal_type: "landfill", weight_kg: 125.5 }),
+        ],
         pagination: {
           page: 1,
           perPage: 1,
@@ -150,7 +173,9 @@ describe("waste controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        data: expect.any(Array),
+        data: [
+          expect.objectContaining({ id: 1, disposal_type: "landfill", weight_kg: 125.5 }),
+        ],
         pagination: {
           page: 1,
           perPage: 10,

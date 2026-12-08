@@ -21,10 +21,11 @@ export function makeRes() {
 
 /**
  * @param {() => Promise<unknown>} fn
- * @param {number} [status]
+ * @param {number} status
  */
 export async function expectHttpError(fn, status) {
-  await expect(fn).rejects.toMatchObject(
-    status != null ? { status } : expect.objectContaining({ status: expect.any(Number) }),
-  );
+  if (typeof status !== "number") {
+    throw new TypeError("expectHttpError needs the expected status");
+  }
+  await expect(fn).rejects.toMatchObject({ status });
 }

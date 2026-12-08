@@ -51,7 +51,7 @@ describe("caisses controller functions", () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          id: expect.any(Number),
+          id: 1,
           name: "Caisse Principale",
           recyclery_id: 1,
         }),
@@ -77,7 +77,9 @@ describe("caisses controller functions", () => {
       status: jest.fn().mockReturnThis(),
     };
 
-    await expect(createCaisse(req, res)).rejects.toThrow();
+    await expect(createCaisse(req, res)).rejects.toMatchObject({
+      name: "SequelizeUniqueConstraintError",
+    });
   });
 
   it("should find the caisse by id", async () => {
@@ -97,14 +99,14 @@ describe("caisses controller functions", () => {
     expect(res.json).toHaveBeenCalledTimes(1);
     const payload = res.json.mock.calls[0][0];
     expect(payload.success).toBe(true);
-    expect(payload.data).toBeDefined();
-    expect(payload.data.Recyclery).toBeDefined();
-    if (payload.data.store_name !== undefined)
-      expect(typeof payload.data.store_name).toBe("string");
-    if (payload.data.total_sessions !== undefined)
-      expect(typeof payload.data.total_sessions).toBe("number");
-    if (payload.data.sessions !== undefined)
-      expect(Array.isArray(payload.data.sessions)).toBe(true);
+    expect(payload.data).toMatchObject({ id: 1, name: "Caisse Principale" });
+    //TODO FIXME
+    // BUG: detailCaisse includes the store, but toCashRegisterDetailDto does
+    // not pass it on, so the detail always says null. Update this when fixed.
+    expect(payload.data.Recyclery).toBeNull();
+    expect(payload.data.store_name).toBe("Recyclerie Test Orgelet");
+    expect(payload.data.total_sessions).toBe(0);
+    expect(payload.data.sessions).toEqual([]);
   });
 
   it("should update caisse", async () => {
@@ -127,7 +129,15 @@ describe("caisses controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          name: "Caisse Principale Modifiée",
+          is_active: true,
+          recyclery_id: 1,
+          store_name: "Recyclerie Test Orgelet",
+          total_sessions: 0,
+          last_session: null,
+        }),
         success: true,
         message: "Caisse mise à jour avec succès",
       }),
@@ -149,7 +159,16 @@ describe("caisses controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Array),
+        data: [
+          expect.objectContaining({
+            id: 1,
+            name: "Caisse Principale Modifiée",
+            recyclery_id: 1,
+            store_name: "Recyclerie Test Orgelet",
+            total_sessions: 0,
+            last_session: null,
+          }),
+        ],
         success: true,
       }),
     );

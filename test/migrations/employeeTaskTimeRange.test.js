@@ -168,7 +168,12 @@ describe("employee_task_time_range migration helpers (SQLite)", () => {
       sequelize.query(
         "INSERT INTO employee_task_time_range (EmployeeId, TaskId, start_time, end_time, createdAt, updatedAt) VALUES (1, 10, '11:00:00', '10:00:00', '2026-01-01', '2026-01-01')",
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({
+      original: expect.objectContaining({
+        code: "SQLITE_CONSTRAINT",
+        message: expect.stringContaining("CHECK constraint failed: start_time"),
+      }),
+    });
   });
 
   it("drops the table on down", async () => {

@@ -8,7 +8,7 @@ import {
   updateEcoOrganism,
 } from "../../src/v1/controllers/ecoOrganism";
 
-const { User, CollectionPoint, Recyclery } = db;
+const { User, CollectionPoint, Recyclery, EcoOrganism } = db;
 
 beforeAll(async () => {
   await db.sequelize.sync({ force: true });
@@ -65,8 +65,13 @@ describe("collection schedule controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ id: expect.any(Number) }),
-        message: expect.any(String),
+        data: expect.objectContaining({
+          id: 1,
+          name: "Eco-Organisme Recyclage Électronique",
+          contact_email: "contact@eco-org-recyclage.fr",
+          is_active: true,
+        }),
+        message: "Éco-organisme créé avec succès",
         success: true,
       }),
     );
@@ -85,17 +90,23 @@ describe("collection schedule controller functions", () => {
 
     await listEcoOrganism(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.any(Array),
-      }),
-    );
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      data: [
+        expect.objectContaining({
+            id: 1,
+            name: "Eco-Organisme Recyclage Électronique",
+            is_active: true,
+          }),
+      ],
+    });
   });
   it("should list active eco organism", async () => {
+    // an inactive one the filter must leave out
+    await EcoOrganism.create({ name: "Eco-Organisme Inactif", is_active: false });
     const req = {
-      query: {},
+      query: { active: true },
       user: { id: 1, role: "admin" },
-      params: { active: true },
     };
 
     const res = {
@@ -105,11 +116,16 @@ describe("collection schedule controller functions", () => {
 
     await listEcoOrganism(req, res);
 
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.any(Array),
-      }),
-    );
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      data: [
+        expect.objectContaining({
+            id: 1,
+            name: "Eco-Organisme Recyclage Électronique",
+            is_active: true,
+          }),
+      ],
+    });
   });
 
   it("should find eco organism 1", async () => {
@@ -128,7 +144,16 @@ describe("collection schedule controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Object),
+        data: expect.objectContaining({
+          id: 1,
+          name: "Eco-Organisme Recyclage Électronique",
+          description:
+            "Organisme agréé pour la collecte et le recyclage des déchets électroniques",
+          contact_email: "contact@eco-org-recyclage.fr",
+          website: "https://www.eco-org-recyclage.fr",
+          is_active: true,
+        }),
+        success: true,
       }),
     );
   });

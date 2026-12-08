@@ -110,7 +110,17 @@ describe("User controller functions", () => {
     await listUsers(req, res);
 
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ success: true, data: expect.any(Array) }),
+      expect.objectContaining({
+        success: true,
+        data: [
+          expect.objectContaining({
+            id: 1,
+            username: "john_doe",
+            email: "john.doe@test.com",
+            role: "employee",
+          }),
+        ],
+      }),
     );
   });
 
@@ -127,14 +137,16 @@ describe("User controller functions", () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Array),
+        success: true,
+        data: [
+          expect.objectContaining({
+            id: 1,
+            username: "john_doe",
+            managedStores: [],
+          }),
+        ],
       }),
     );
-    const users = res.json.mock.calls[0][0].data;
-    expect(users.length).toBeGreaterThanOrEqual(0);
-    if (users.length > 0 && users[0].managedStores !== undefined) {
-      expect(users[0].managedStores).toEqual(expect.any(Array));
-    }
   });
 
   it("should delete the user", async () => {
@@ -167,7 +179,10 @@ describe("User controller functions", () => {
       json: jest.fn(),
     };
 
-    await expect(findUserById(req, res)).rejects.toThrow();
+    await expect(findUserById(req, res)).rejects.toMatchObject({
+      status: 404,
+      message: "Utilisateur non trouvé",
+    });
   });
 
   it("should create user with different roles", async () => {

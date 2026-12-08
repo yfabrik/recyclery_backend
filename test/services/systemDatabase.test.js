@@ -119,6 +119,6 @@ describe("readSystemDatabase", () => {
   it("fails when the version cannot be read", async () => {
     await expect(
       readSystemDatabase(fakeSequelize("sqlite", "")),
-    ).rejects.toThrow();
+    ).rejects.toThrow("Database version is empty");
   });
 });
