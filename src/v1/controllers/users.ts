@@ -27,7 +27,7 @@ import { toUserDto, toUserStatsDto } from "../../mappers/users.js";
 import type { Request, Response } from "express";
 
 import db from "../../models/index.js";
-import type { ModelWhere } from "./types.js";
+import type { ModelWhere } from "../../models/db-types.js";
 
 const { Recyclery, User } = db;
 

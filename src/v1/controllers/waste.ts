@@ -32,7 +32,8 @@ import {
 import db from "../../models/index.js";
 import { findByPkOrThrow } from "../../services/sequelize.js";
 import { toWasteDto, toWasteStatsDto } from "../../mappers/waste.js";
-import { type ModelWhere, type RequestWithUser } from "./types.js";
+import type { ModelWhere } from "../../models/db-types.js";
+import { type RequestWithUser } from "./types.js";
 
 const { Category, EcoOrganism, User, WasteDisposal } = db;
 

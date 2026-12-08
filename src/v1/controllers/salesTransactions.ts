@@ -64,9 +64,9 @@ import {
   toSalesTransactionStatsDto,
   type PostalCodeStatsRow,
 } from "../../mappers/salesTransactions.js";
-import type { Models } from "../../models/db-types.js";
+import type { ModelWhere, Models } from "../../models/db-types.js";
 import TransactionGlobalPromotion from "../../models/transactionGlobalPromotion.js";
-import { type ModelWhere, type RequestWithUser } from "./types.js";
+import { type RequestWithUser } from "./types.js";
 const {
   CashSession,
   CashRegister,

@@ -38,9 +38,9 @@ import {
   toGiftCardDto,
   toGiftCardTransactionDto,
 } from "../../mappers/giftCards.js";
-import { type ModelWhere, type RequestWithUser } from "./types.js";
+import { type RequestWithUser } from "./types.js";
 import { findByPkOrThrow } from "../../services/sequelize.js";
-import type { Models } from "../../models/db-types.js";
+import type { ModelWhere, Models } from "../../models/db-types.js";
 const { GiftCard, GiftCardTransaction, CashSession, SalesTransaction } = db;
 
 export const listGiftCards = async (req: Request, res: Response) => {

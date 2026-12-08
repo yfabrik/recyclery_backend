@@ -40,7 +40,8 @@ import {
 import { findSaleIdsByItem } from "../../services/itemSales.js";
 
 import db from "../../models/index.js";
-import type { ModelWhere, RequestWithUser } from "./types.js";
+import type { ModelWhere } from "../../models/db-types.js";
+import type { RequestWithUser } from "./types.js";
 import { formatWhereDateRange } from "../../helpers.js";
 
 const { LabeledItem, Category, User, TransactionItem } = db;

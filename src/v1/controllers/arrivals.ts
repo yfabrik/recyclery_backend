@@ -40,9 +40,10 @@ import {
   type ArrivalCategoryStatsRow,
   type ArrivalStatsRow,
 } from "../../mappers/arrivals.js";
-import type { ModelWhere, RequestWithUser } from "./types.ts";
+import type { RequestWithUser } from "./types.ts";
 
 import db from "../../models/index.js";
+import type { ModelWhere } from "../../models/db-types.js";
 import { logAction } from "../../services/auditLog.js";
 
 const { Arrival, Category, CollectionPoint, User } = db;

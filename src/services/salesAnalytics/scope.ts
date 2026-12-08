@@ -1,9 +1,8 @@
 import { Op, literal, type IncludeOptions } from "sequelize";
 import type { SalesAnalyticsQuery } from "@recyclerie/api/schemas/salesAnalytics";
 import type { TransactionType } from "../../constants/dbEnums.js";
-import type { Models } from "../../models/db-types.js";
+import type { ModelWhere, Models } from "../../models/db-types.js";
 import db from "../../models/index.js";
-import type { ModelWhere } from "../../v1/controllers/types.js";
 import type { DateRange, UtcBounds } from "./ranges.js";
 
 const { CashRegister, CashSession, SalesTransaction } = db;

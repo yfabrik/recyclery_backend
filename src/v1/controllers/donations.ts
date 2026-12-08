@@ -21,7 +21,8 @@ import type { Request, Response } from "express";
 
 import db from "../../models/index.js";
 import { toDonationDto, toDonationStatsDto } from "../../mappers/donations.js";
-import type { ModelWhere, RequestWithUser } from "./types.js";
+import type { ModelWhere } from "../../models/db-types.js";
+import type { RequestWithUser } from "./types.js";
 
 const { Donation, User } = db;
 
