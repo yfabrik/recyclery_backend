@@ -18,10 +18,9 @@ import type TransactionItem from "../models/transactionitem.js";
 import type TransactionPayment from "../models/transactionpayment.js";
 import type User from "../models/user.js";
 import { asEmail, asPostal } from "./brands.js";
-import { toCashRegisterRefDto } from "./cashRegister.js";
 import { toGiftCardSummaryDto } from "./giftCards.js";
 import { toLabeledItemDto, type LabeledItemMapperInput } from "./items.js";
-import { toUserRef } from "./refs.js";
+import { toCashRegisterRefDto, toUserRef } from "./refs.js";
 import {
   toIsoDateTime,
   toNumber,

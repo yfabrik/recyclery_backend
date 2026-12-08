@@ -1,14 +1,9 @@
-import type {
-  CashRegisterDto,
-  CashRegisterRefDto,
-  CashRegisterSessionRefDto,
-} from "@recyclerie/api/responses/cashRegister";
+import type { CashRegisterDto } from "@recyclerie/api/responses/cashRegister";
 
 import type CashRegister from "../models/cashregister.js";
 import type CashSession from "../models/cashsession.js";
 import type Recyclery from "../models/recyclery.js";
-import { toCashSessionRef } from "./cashSession.js";
-import { toRecycleryRef } from "./refs.js";
+import { toCashSessionRef, toRecycleryRef } from "./refs.js";
 import {
   toIsoDateTime,
   toNumber,
@@ -24,26 +19,6 @@ type CashRegisterMapperInput = MapperInput<CashRegister> & {
   total_sessions?: number | string;
   last_session?: Date | string | null;
 };
-
-/** Base register fields only (nested under recyclery). */
-export const toCashRegisterBaseRefDto = (
-  model: CashRegisterMapperInput,
-): CashRegisterRefDto =>
-  ({
-    id: model.id,
-    name: model.name,
-    is_active: model.is_active,
-    recyclery_id: model.recyclery_id,
-  }) satisfies CashRegisterRefDto;
-
-/** Register ref with optional store, used when nested under a cash session. */
-export const toCashRegisterRefDto = (
-  model: CashRegisterMapperInput,
-): CashRegisterSessionRefDto =>
-  ({
-    ...toCashRegisterBaseRefDto(model),
-    Recyclery: toRecycleryRef(model.Recyclery) ?? null,
-  }) satisfies CashRegisterSessionRefDto;
 
 export const toCashRegisterDto = (
   model: CashRegisterMapperInput,
