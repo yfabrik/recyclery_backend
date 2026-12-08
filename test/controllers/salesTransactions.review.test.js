@@ -165,14 +165,18 @@ describe("salesTransactions review regressions", () => {
 
     it("forbids deleting a sale after the cash session is closed", async () => {
       expect.hasAssertions();
+      // Its own User: the owner and `other` already hold an open session, and a User
+      // has at most one.
+      const closer = await createUser({ role: "admin" });
       const openThenClose = await CashSession.create({
         cash_register_id: registerId,
-        user_id: ownerId,
+        user_id: closer.id,
         opening_amount: 0,
         status: "open",
       });
       const { saleId } = await createSale({
         item: await makeLabeledItem(11.5),
+        userId: closer.id,
         cashSessionId: openThenClose.id,
       });
       await openThenClose.update({ status: "close" });
@@ -182,7 +186,7 @@ describe("salesTransactions review regressions", () => {
           removeTransaction(
             makeReq({
               params: { id: saleId },
-              user: owner,
+              user: closer,
             }),
             makeRes(),
           ),

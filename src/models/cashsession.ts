@@ -22,6 +22,10 @@ import {
   type CashSessionStatus,
 } from "../constants/dbEnums.js";
 
+/** Enforces "one open Cash session per User"; the migrations create it under the same name. */
+export const CASH_SESSION_ONE_OPEN_PER_USER_INDEX =
+  "cash_sessions_one_open_per_user";
+
 export default class CashSession extends Model<
   InferAttributes<CashSession>,
   InferCreationAttributes<CashSession>
@@ -115,6 +119,20 @@ export default class CashSession extends Model<
           { fields: ["user_id", "status"] },
           { fields: ["status"] },
           { fields: ["createdAt"] },
+          // A User has at most one open Cash session. SQLite (production and
+          // tests) takes a partial unique index; MariaDB has none, so its
+          // migration uses a generated column instead and the model declares
+          // nothing there (a `where` would be ignored and make user_id unique).
+          ...(sequelize.getDialect() === "sqlite"
+            ? [
+                {
+                  name: CASH_SESSION_ONE_OPEN_PER_USER_INDEX,
+                  unique: true,
+                  fields: ["user_id"],
+                  where: { status: "open" },
+                },
+              ]
+            : []),
         ],
       },
     );
