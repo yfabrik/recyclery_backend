@@ -31,9 +31,10 @@ describe("CashSession Model", () => {
     });
 
     it("should read a cash session by primary key", async () => {
+      const otherUser = await createUser();
       const created = await CashSession.create({
         cash_register_id: cashRegister.id,
-        user_id: user.id,
+        user_id: otherUser.id,
         opening_amount: 50,
       });
       const found = await CashSession.findByPk(created.id);
@@ -42,9 +43,10 @@ describe("CashSession Model", () => {
     });
 
     it("should update a cash session", async () => {
+      const otherUser = await createUser();
       const created = await CashSession.create({
         cash_register_id: cashRegister.id,
-        user_id: user.id,
+        user_id: otherUser.id,
         opening_amount: 75,
       });
       await created.update({
@@ -58,9 +60,10 @@ describe("CashSession Model", () => {
     });
 
     it("should delete a cash session", async () => {
+      const otherUser = await createUser();
       const created = await CashSession.create({
         cash_register_id: cashRegister.id,
-        user_id: user.id,
+        user_id: otherUser.id,
         opening_amount: 25,
       });
       const id = created.id;

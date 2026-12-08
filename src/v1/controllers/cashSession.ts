@@ -1,4 +1,9 @@
-import { col, fn, type Includeable } from "sequelize";
+import {
+  col,
+  fn,
+  UniqueConstraintError,
+  type Includeable,
+} from "sequelize";
 
 import type { Request, Response } from "express";
 import createHttpError from "http-errors";
@@ -27,7 +32,8 @@ import { findByPkOrThrow } from "../../services/sequelize.js";
 import { listCaisses } from "./cashRegister.js";
 
 import db from "../../models/index.js";
-import type { ModelWhere, RequestWithUser } from "./types.js";
+import type { ModelWhere } from "../../models/db-types.js";
+import type { RequestWithUser } from "./types.js";
 import {
   toCashSessionDto,
   toOptionalCashSessionDto,
@@ -130,6 +136,9 @@ export const getActiveSession = async (req: RequestWithUser, res: Response) => {
   );
 };
 
+const alreadyOpenError = () =>
+  new createHttpError.Conflict("Une session de caisse est déjà ouverte");
+
 // 🧠 POST /cash-sessions/open
 export const openCashSession = async (req: RequestWithUser, res: Response) => {
   const data = openCashSessionSchema.parse(req.body);
@@ -141,15 +150,20 @@ export const openCashSession = async (req: RequestWithUser, res: Response) => {
   const existing = await CashSession.findOne({
     where: { user_id: userId, status: "open" },
   });
-  if (existing)
-    throw new createHttpError.Conflict("user already have opened session");
+  if (existing) throw alreadyOpenError();
 
   //TODO check if cashregister work only if it is a real one
   // could do cashregister.createSession ?
   // no need for store_id ?
+  // The check above is not enough: a double click sends two requests that both
+  // pass it. The database refuses the second insert (one open Cash session per
+  // User), which is reported the same way.
   const session = await CashSession.create({
     user_id: userId,
     ...data,
+  }).catch((error: unknown) => {
+    if (error instanceof UniqueConstraintError) throw alreadyOpenError();
+    throw error;
   });
 
   res

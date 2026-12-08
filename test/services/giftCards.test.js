@@ -15,6 +15,8 @@ const createSaleTransaction = async ({ userId }) => {
     name: `Caisse_${Date.now()}`,
     recyclery_id: recyclery.id,
   });
+  // A User has at most one open Cash session: close the one left by a previous call.
+  await CashSession.update({ status: "close" }, { where: { user_id: userId, status: "open" } });
   const session = await CashSession.create({
     cash_register_id: register.id,
     user_id: userId,
