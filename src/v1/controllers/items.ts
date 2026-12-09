@@ -75,13 +75,13 @@ const toItemWithSale = async (
   return withSale;
 };
 
-const createdItemsMessage = (quantity: number) =>
+const createdLabeledItemsMessage = (quantity: number) =>
   quantity > 1
     ? `${quantity} articles créés avec succès`
     : "Article créé avec succès";
 
 /** The created items as `POST /items` returns them, expanded as `include` asks. */
-const toCreatedItems = async (
+const toCreatedLabeledItems = async (
   created: Array<InstanceType<typeof LabeledItem>>,
   query: Request["query"],
 ): Promise<LabeledItemWithSaleDto[]> => {
@@ -226,8 +226,8 @@ export const createLabeledItem = async (
   );
 
   res.status(201).json(
-    apiCreated(await toCreatedItems(created, req.query), {
-      message: createdItemsMessage(quantity),
+    apiCreated(await toCreatedLabeledItems(created, req.query), {
+      message: createdLabeledItemsMessage(quantity),
     }) satisfies CreateLabeledItemResponse,
   );
 };
@@ -280,8 +280,8 @@ export const labelArrival = async (req: RequestWithUser, res: Response) => {
   });
 
   res.status(201).json(
-    apiCreated(await toCreatedItems(created, req.query), {
-      message: createdItemsMessage(quantity),
+    apiCreated(await toCreatedLabeledItems(created, req.query), {
+      message: createdLabeledItemsMessage(quantity),
     }) satisfies LabelArrivalResponse,
   );
 };
