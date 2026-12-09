@@ -188,3 +188,38 @@ describe("waste controller functions", () => {
     );
   });
 });
+
+describe("waste list pagination", () => {
+  it("returns at most 50 disposals per page when only page is sent", async () => {
+    await db.WasteDisposal.bulkCreate(
+      Array.from({ length: 54 }, () => ({
+        disposal_date: new Date("2026-02-01T10:00:00Z"),
+        disposal_type: "landfill",
+        weight_kg: 10,
+        created_by: 1,
+      })),
+    );
+    const list = async (query) => {
+      const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
+      await listWaste({ query, user: { id: 1, role: "admin" } }, res);
+      return res.json.mock.calls[0][0];
+    };
+
+    const firstPage = await list({ page: "1" });
+    expect(firstPage.data).toHaveLength(50);
+    expect(firstPage.pagination).toEqual({
+      page: 1,
+      perPage: 50,
+      total: 55,
+      totalPages: 2,
+      hasNext: true,
+      hasPrevious: false,
+    });
+
+    const secondPage = await list({ page: "2" });
+    expect(secondPage.data).toHaveLength(5);
+    expect(secondPage.pagination).toEqual(
+      expect.objectContaining({ page: 2, perPage: 50, hasNext: false, hasPrevious: true }),
+    );
+  });
+});
