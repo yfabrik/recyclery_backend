@@ -6,6 +6,7 @@ import {
   wasteBodySchema,
   wasteDateRangeQuerySchema,
   wasteIdParamsSchema,
+  wasteStatsQuerySchema,
 } from "@recyclerie/api/schemas/waste";
 import type {
   CreateWasteResponse,
@@ -141,7 +142,7 @@ export const deleteWaste = async (req: Request, res: Response) => {
 };
 
 export const wasteStats = async (req: Request, res: Response) => {
-  const where = buildWasteWhere(listWasteQuerySchema.parse(req.query));
+  const where = buildWasteWhere(wasteStatsQuerySchema.parse(req.query));
 
   const stats = await WasteDisposal.findOne({
     attributes: [

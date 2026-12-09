@@ -152,9 +152,45 @@ describe("waste controller functions", () => {
     expect(await stats({ disposal_type: "eco_organism" })).toEqual(
       expect.objectContaining({ total_disposals: 0 }),
     );
+    expect(await stats({ disposal_type: "landfill" })).toEqual(
+      expect.objectContaining({ eco_organism_disposals: 0, landfill_disposals: 1 }),
+    );
+    expect(await stats({ category_id: 1 })).toEqual(
+      expect.objectContaining({ total_disposals: 1, total_weight_kg: 125.5 }),
+    );
     expect(await stats({ category_id: 2 })).toEqual(
       expect.objectContaining({ total_disposals: 0 }),
     );
+  });
+
+  it("should only count the disposals inside the stats date range", async () => {
+    const stats = async (query) => {
+      const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
+      await wasteStats({ query, user: { id: 1, role: "admin" } }, res);
+      return res.json.mock.calls[0][0].data;
+    };
+
+    expect(
+      await stats({ date_from: "2026-01-22", date_to: "2026-01-28" }),
+    ).toEqual(
+      expect.objectContaining({ total_disposals: 1, total_weight_kg: 125.5 }),
+    );
+    expect(
+      await stats({ date_from: "2026-01-29", date_to: "2026-02-04" }),
+    ).toEqual(expect.objectContaining({ total_disposals: 0 }));
+    expect(await stats({ date_to: "2026-01-27" })).toEqual(
+      expect.objectContaining({ total_disposals: 0 }),
+    );
+  });
+
+  it("should reject a stats date range that is not an ISO date", async () => {
+    const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
+    await expect(
+      wasteStats({ query: { date_from: "28/01/2026" }, user: { id: 1 } }, res),
+    ).rejects.toMatchObject({
+      name: "ZodError",
+      issues: [expect.objectContaining({ path: ["date_from"] })],
+    });
   });
 
   it("should list wastes with paginated metadata", async () => {
