@@ -192,7 +192,6 @@ export const createLabeledItem = async (
   const {
     quantity,
     name: _name,
-    location: _location,
     // Only labelling an Arrival links items to it: see labelArrival.
     arrival_id: _arrivalId,
     purchase_price: _purchasePrice,
@@ -292,7 +291,6 @@ export const updateItem = async (req: RequestWithUser, res: Response) => {
   const {
     quantity: _quantity,
     name: _name,
-    location: _location,
     arrival_id: _arrivalId,
     purchase_price: _purchasePrice,
     selling_price: _sellingPrice,
