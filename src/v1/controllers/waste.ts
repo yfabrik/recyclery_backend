@@ -186,6 +186,10 @@ export const wasteStats = async (req: Request, res: Response) => {
   );
 };
 
+/**
+ * `GET /waste-disposals/stats/by-category`.
+ * @deprecated unused; includes Category with the wrong alias `categorie`; groups by disposal row instead of by category. See `.scratch/waste-stats-by-category/issues/01-fix-or-remove.md`.
+ */
 export const wasteStatsCategory = async (req: Request, res: Response) => {
   const { date_from, date_to } = wasteDateRangeQuerySchema.parse(req.query);
 

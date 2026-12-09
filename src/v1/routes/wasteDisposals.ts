@@ -31,4 +31,5 @@ router.delete("/:id", asyncHandler(deleteWaste));
 router.get("/stats/summary", asyncHandler(wasteStats));
 
 // GET waste disposal statistics by category
+/** @deprecated unused; includes Category with the wrong alias `categorie`; groups by disposal row instead of by category. See `.scratch/waste-stats-by-category/issues/01-fix-or-remove.md`. */
 router.get("/stats/by-category", asyncHandler(wasteStatsCategory));
