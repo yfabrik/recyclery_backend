@@ -50,16 +50,13 @@ import {
   arrivalDeleteRefusal,
   arrivalDeleteRefusalError,
 } from "../../services/arrivalDeletion.js";
+import {
+  countLabeledItems,
+  isLabelledArrival,
+  labeledItemCountAttribute,
+} from "../../services/labelledArrival.js";
 
-const { Arrival, Category, CollectionPoint, LabeledItem, User } = db;
-
-/** Counted in the list query itself, not with one query per row. */
-const labeledItemCountAttribute = literal(
-  "(SELECT COUNT(*) FROM `LabeledItems` WHERE `LabeledItems`.`arrival_id` = `Arrival`.`id`)",
-);
-
-const countLabeledItems = (arrivalId: number) =>
-  LabeledItem.count({ where: { arrival_id: arrivalId } });
+const { Arrival, Category, CollectionPoint, User } = db;
 
 export const listArrivals = async (req: RequestWithUser, res: Response) => {
   const { date_from, date_to, mine, created_from, created_to, ...rest } =
@@ -204,7 +201,7 @@ export const updateArrival = async (req: RequestWithUser, res: Response) => {
   // The weight of a Labelled arrival was split among its Labeled items.
   if (
     data.weight !== Number(arrival.weight) &&
-    (await countLabeledItems(arrival.id)) > 0
+    isLabelledArrival(await countLabeledItems(arrival.id))
   ) {
     throw new createHttpError.Conflict(
       "Arrivage étiqueté : son poids ne peut plus changer",

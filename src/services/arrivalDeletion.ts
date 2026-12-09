@@ -1,5 +1,8 @@
 import createHttpError from "http-errors";
+import type Arrival from "../models/arrival.js";
+import type User from "../models/user.js";
 import { assertNever } from "../utils/assertNever.js";
+import { isArrivalOwner, isLabelledArrival } from "./labelledArrival.js";
 
 /** How long after its creation the User who recorded an Arrival may delete it. */
 export const ARRIVAL_DELETE_WINDOW_MS = 30 * 60 * 1000;
@@ -13,13 +16,13 @@ export type ArrivalDeleteRefusal = "labelled" | "not_owner" | "too_late";
  * `is_deletable` from it, so both always agree.
  */
 export const arrivalDeleteRefusal = (
-  arrival: { processed_by: number; createdAt: Date },
-  user: { id: number },
+  arrival: Pick<Arrival, "processed_by" | "createdAt">,
+  user: Pick<User, "id">,
   labeledItemCount: number,
   now: Date,
 ): ArrivalDeleteRefusal | null => {
-  if (labeledItemCount > 0) return "labelled";
-  if (arrival.processed_by !== user.id) return "not_owner";
+  if (isLabelledArrival(labeledItemCount)) return "labelled";
+  if (!isArrivalOwner(arrival, user)) return "not_owner";
   if (arrival.createdAt.getTime() + ARRIVAL_DELETE_WINDOW_MS < now.getTime()) {
     return "too_late";
   }

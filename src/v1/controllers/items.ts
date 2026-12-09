@@ -49,6 +49,11 @@ import db from "../../models/index.js";
 import type { ModelWhere } from "../../models/db-types.js";
 import type { RequestWithUser } from "./types.js";
 import { formatWhereDateRange } from "../../helpers.js";
+import {
+  countLabeledItems,
+  isArrivalOwner,
+  isLabelledArrival,
+} from "../../services/labelledArrival.js";
 
 const { Arrival, LabeledItem, Category, User, TransactionItem } = db;
 
@@ -249,15 +254,11 @@ export const labelArrival = async (req: RequestWithUser, res: Response) => {
       lock: transaction.LOCK.UPDATE,
     });
     if (!arrival) throw new createHttpError[404]("Arrivage non trouvé");
-    if (arrival.processed_by !== req.user.id)
+    if (!isArrivalOwner(arrival, req.user))
       throw new createHttpError[403](
         "Seul l'auteur de l'arrivage peut l'étiqueter",
       );
-    const alreadyLabelled = await LabeledItem.count({
-      where: { arrival_id: arrival.id },
-      transaction,
-    });
-    if (alreadyLabelled > 0)
+    if (isLabelledArrival(await countLabeledItems(arrival.id, transaction)))
       throw new createHttpError[409]("Arrivage déjà étiqueté");
 
     const totalKg = Number(arrival.weight);
