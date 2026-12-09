@@ -197,18 +197,23 @@ export const updateArrival = async (req: RequestWithUser, res: Response) => {
   const id = idSchema().parse(req.params.id);
   const data = await normalizeArrivalPayload(arrivalDataSchema.parse(req.body));
 
-  const arrival = await findByPkOrThrow(Arrival, id, "Arrivage non trouvé");
-  // The weight of a Labelled arrival was split among its Labeled items.
-  if (
-    data.weight !== Number(arrival.weight) &&
-    isLabelledArrival(await countLabeledItems(arrival.id))
-  ) {
-    throw new createHttpError.Conflict(
-      "Arrivage étiqueté : son poids ne peut plus changer",
-    );
-  }
-  await arrival.update({
-    ...data,
+  // The weight of a Labelled arrival was split among its Labeled items. The
+  // Arrival row is locked like in labelArrival, so a weight change cannot
+  // slip in while the Arrival is being labelled.
+  const arrival = await db.sequelize.transaction(async (transaction) => {
+    const arrival = await findByPkOrThrow(Arrival, id, "Arrivage non trouvé", {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (
+      data.weight !== Number(arrival.weight) &&
+      isLabelledArrival(await countLabeledItems(arrival.id, transaction))
+    ) {
+      throw new createHttpError.Conflict(
+        "Arrivage étiqueté : son poids ne peut plus changer",
+      );
+    }
+    return arrival.update({ ...data }, { transaction });
   });
 
   logAction("arrivals", "arrival.updated", {
