@@ -15,6 +15,7 @@ import {
   type NonAttribute,
   type Sequelize,
 } from "sequelize";
+import type Arrival from "./arrival.ts";
 import type Category from "./category.ts";
 import type { ModelStatics } from "./db-types.ts";
 import type Recyclery from "./recyclery.ts";
@@ -45,6 +46,8 @@ export default class LabeledItem extends Model<
   declare subcategory_id: ForeignKey<Category["id"] | null>;
   declare recyclery_id: ForeignKey<Recyclery["id"] | null>;
   declare created_by: ForeignKey<User["id"] | null>;
+  /** The Arrival it was labelled from; null for most items (docs/adr/0002). */
+  declare arrival_id: ForeignKey<Arrival["id"] | null>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
 
@@ -52,6 +55,7 @@ export default class LabeledItem extends Model<
   declare subcategory?: NonAttribute<Category>;
   declare recyclery?: NonAttribute<Recyclery>;
   declare createdBy?: NonAttribute<User>;
+  declare arrival?: NonAttribute<Arrival>;
   declare transactions?: Array<
     SalesTransaction & { TransactionItem?: NonAttribute<TransactionItem> }
   >;
@@ -106,6 +110,12 @@ export default class LabeledItem extends Model<
       as: "createdBy",
       foreignKey: { name: "created_by", allowNull: true },
       onDelete: "SET NULL",
+      onUpdate: "CASCADE",
+    });
+    this.belongsTo(models.Arrival, {
+      as: "arrival",
+      foreignKey: { name: "arrival_id", allowNull: true },
+      onDelete: "RESTRICT",
       onUpdate: "CASCADE",
     });
     this.belongsToMany(models.SalesTransaction, {
@@ -167,6 +177,7 @@ export default class LabeledItem extends Model<
           { fields: ["status"] },
           { fields: ["recyclery_id"] },
           { fields: ["category_id"] },
+          { fields: ["arrival_id"] },
         ],
         hooks: {
           beforeDestroy: async (item) => {

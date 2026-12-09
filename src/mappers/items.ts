@@ -49,6 +49,7 @@ export const toLabeledItemDto = (
     subcategory_id: model.subcategory_id ,
     recyclery_id: model.recyclery_id ,
     created_by: model.created_by,
+    arrival_id: model.arrival_id ?? null,
     createdAt: toIsoDateTime(model.createdAt),
     updatedAt: toIsoDateTime(model.updatedAt),
     category:
