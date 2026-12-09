@@ -1,4 +1,5 @@
 import createHttpError from "http-errors";
+import { assertNever } from "../utils/assertNever.js";
 
 /** How long after its creation the User who recorded an Arrival may delete it. */
 export const ARRIVAL_DELETE_WINDOW_MS = 30 * 60 * 1000;
@@ -36,5 +37,7 @@ export const arrivalDeleteRefusalError = (refusal: ArrivalDeleteRefusal) => {
       return new createHttpError.Forbidden("not your arrival");
     case "too_late":
       return new createHttpError.Forbidden("too late to change");
+    default:
+      return assertNever(refusal);
   }
 };
