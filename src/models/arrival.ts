@@ -12,6 +12,7 @@ import {
 } from "sequelize";
 import type Category from "./category.ts";
 import type CollectionPoint from "./collectionpoint.ts";
+import type LabeledItem from "./labeleditem.ts";
 import type { ModelStatics } from "./db-types.ts";
 import type User from "./user.ts";
 import {
@@ -45,6 +46,8 @@ export default class Arrival extends Model<
   declare subcategorie?: NonAttribute<Category>;
   declare CollectionPoint?: NonAttribute<CollectionPoint>;
   declare User?: NonAttribute<User>;
+  /** Set when the Arrival was labelled as a whole; it is labelled while any is left. */
+  declare labeledItems?: NonAttribute<LabeledItem[]>;
 
   declare getCategorie: BelongsToGetAssociationMixin<Category>;
   declare setCategorie: BelongsToSetAssociationMixin<Category, Category["id"]>;
@@ -77,6 +80,12 @@ export default class Arrival extends Model<
     });
     this.belongsTo(models.User, {
       foreignKey:{ name:"processed_by",allowNull: false},
+      onDelete: "RESTRICT",
+      onUpdate: "CASCADE",
+    });
+    this.hasMany(models.LabeledItem, {
+      as: "labeledItems",
+      foreignKey: { name: "arrival_id", allowNull: true },
       onDelete: "RESTRICT",
       onUpdate: "CASCADE",
     });

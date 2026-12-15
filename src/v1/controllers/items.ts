@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import createHttpError from "http-errors";
 import { col, fn, literal, Op, type Includeable } from "sequelize";
 import {
+  labelArrivalDataSchema,
   labeledItemDataSchema,
   labeledItemFilterSchema,
   labeledItemIncludeSchema,
@@ -12,6 +13,7 @@ import type {
   CreateLabeledItemResponse,
   DeleteLabeledItemResponse,
   DetailLabeledItemResponse,
+  LabelArrivalResponse,
   LabeledItemStatsResponse,
   LabeledItemWithSaleDto,
   ListLabeledItemsResponse,
@@ -25,6 +27,10 @@ import {
   apiMessage,
   apiPaginated,
 } from "@recyclerie/api/types/response";
+import {
+  maxQuantityForWeight,
+  splitArrivalWeight,
+} from "@recyclerie/api/domain/arrivalWeightSplit";
 import {
   buildPaginationMeta,
   buildUnpaginatedMeta,
@@ -43,8 +49,13 @@ import db from "../../models/index.js";
 import type { ModelWhere } from "../../models/db-types.js";
 import type { RequestWithUser } from "./types.js";
 import { formatWhereDateRange } from "../../helpers.js";
+import {
+  countLabeledItems,
+  isArrivalOwner,
+  isLabelledArrival,
+} from "../../services/labelledArrival.js";
 
-const { LabeledItem, Category, User, TransactionItem } = db;
+const { Arrival, LabeledItem, Category, User, TransactionItem } = db;
 
 /** Maps items to their response shape, each with the id of its Sale. */
 const toItemsWithSale = async (
@@ -62,6 +73,28 @@ const toItemWithSale = async (
   const [withSale] = await toItemsWithSale([item]);
   if (!withSale) throw new Error("toItemsWithSale dropped the item");
   return withSale;
+};
+
+const createdLabeledItemsMessage = (quantity: number) =>
+  quantity > 1
+    ? `${quantity} articles créés avec succès`
+    : "Article créé avec succès";
+
+/** The created items as `POST /items` returns them, expanded as `include` asks. */
+const toCreatedLabeledItems = async (
+  created: Array<InstanceType<typeof LabeledItem>>,
+  query: Request["query"],
+): Promise<LabeledItemWithSaleDto[]> => {
+  const include = parseItemInclude(query);
+  const items =
+    include.length > 0
+      ? await LabeledItem.findAll({
+          where: { id: { [Op.in]: created.map((item) => item.id) } },
+          include: buildLabeledItemIncludes(include),
+          order: [["id", "ASC"]],
+        })
+      : created;
+  return toItemsWithSale(items);
 };
 
 const parseItemInclude = (query: Request["query"]): LabeledItemIncludeList =>
@@ -164,7 +197,7 @@ export const createLabeledItem = async (
   const {
     quantity,
     name: _name,
-    location: _location,
+    // Only labelling an Arrival links items to it: see labelArrival.
     arrival_id: _arrivalId,
     purchase_price: _purchasePrice,
     selling_price: _sellingPrice,
@@ -192,22 +225,64 @@ export const createLabeledItem = async (
     })),
   );
 
-  const include = parseItemInclude(req.query);
-  let items = created;
-  if (include.length > 0) {
-    items = await LabeledItem.findAll({
-      where: { id: { [Op.in]: created.map((item) => item.id) } },
-      include: buildLabeledItemIncludes(include),
+  res.status(201).json(
+    apiCreated(await toCreatedLabeledItems(created, req.query), {
+      message: createdLabeledItemsMessage(quantity),
+    }) satisfies CreateLabeledItemResponse,
+  );
+};
+
+/**
+ * `POST /arrivals/:id/labeled-items`: labels an Arrival as a whole.
+ *
+ * Not `POST /items` with an `arrival_id`: there the client sends each item's
+ * weight, but here the server must split the Arrival's weight among the items
+ * and must refuse an Arrival that is already labelled
+ * (docs/adr/0002-optional-arrival-link-on-labeled-items.md).
+ *
+ * The Arrival row is locked for the transaction, so a double click waits for
+ * the first request and then gets the 409. SQLite ignores the lock; MariaDB
+ * (production) honours it.
+ */
+export const labelArrival = async (req: RequestWithUser, res: Response) => {
+  const id = idSchema().parse(req.params.id);
+  const { quantity, ...attrs } = labelArrivalDataSchema.parse(req.body);
+
+  const created = await db.sequelize.transaction(async (transaction) => {
+    const arrival = await Arrival.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
     });
-  }
+    if (!arrival) throw new createHttpError[404]("Arrivage non trouvé");
+    if (!isArrivalOwner(arrival, req.user))
+      throw new createHttpError[403](
+        "Seul l'auteur de l'arrivage peut l'étiqueter",
+      );
+    if (isLabelledArrival(await countLabeledItems(arrival.id, transaction)))
+      throw new createHttpError[409]("Arrivage déjà étiqueté");
+
+    const totalKg = Number(arrival.weight);
+    const max = maxQuantityForWeight(totalKg);
+    if (quantity > max)
+      throw new createHttpError[400](
+        `Au plus ${max} article(s) pour ${totalKg} kg`,
+      );
+
+    return LabeledItem.bulkCreate(
+      splitArrivalWeight(totalKg, quantity).map((weight) => ({
+        ...attrs,
+        weight,
+        arrival_id: arrival.id,
+        created_by: req.user.id,
+      })),
+      { transaction },
+    );
+  });
 
   res.status(201).json(
-    apiCreated(await toItemsWithSale(items), {
-      message:
-        quantity > 1
-          ? `${quantity} articles créés avec succès`
-          : "Article créé avec succès",
-    }) satisfies CreateLabeledItemResponse,
+    apiCreated(await toCreatedLabeledItems(created, req.query), {
+      message: createdLabeledItemsMessage(quantity),
+    }) satisfies LabelArrivalResponse,
   );
 };
 
@@ -217,7 +292,6 @@ export const updateItem = async (req: RequestWithUser, res: Response) => {
   const {
     quantity: _quantity,
     name: _name,
-    location: _location,
     arrival_id: _arrivalId,
     purchase_price: _purchasePrice,
     selling_price: _sellingPrice,

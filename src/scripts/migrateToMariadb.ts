@@ -34,6 +34,7 @@ const JOIN_TABLE_KEYS: Record<string, [string, string]> = {
   employee_schedule: ["EmployeeId", "TaskScheduleId"],
 };
 
+/** FKs whose rows must find their parent; a null in a nullable column is no orphan. */
 const FK_ORPHAN_CHECKS: Array<{
   table: string;
   column: string;
@@ -80,6 +81,8 @@ const FK_ORPHAN_CHECKS: Array<{
     column: "TaskScheduleId",
     parent: "TaskSchedules",
   },
+  // Nullable: set only on items labelled from an Arrival (docs/adr/0002).
+  { table: "LabeledItems", column: "arrival_id", parent: "Arrivals" },
 ];
 
 /** Composite FKs: the (column1, column2) pair must exist in the parent table. */
@@ -601,7 +604,8 @@ async function verifyIntegrity(source: Sequelize, target: Sequelize) {
       target,
       `SELECT COUNT(*) AS c FROM ${quoteId(check.table, "mariadb")} j
        LEFT JOIN ${quoteId(check.parent, "mariadb")} p ON j.${quoteId(check.column, "mariadb")} = p.${quoteId(parentCol, "mariadb")}
-       WHERE p.${quoteId(parentCol, "mariadb")} IS NULL`,
+       WHERE j.${quoteId(check.column, "mariadb")} IS NOT NULL
+         AND p.${quoteId(parentCol, "mariadb")} IS NULL`,
     );
     const orphans = Number(rows[0]?.c ?? 0);
     if (orphans > 0) {

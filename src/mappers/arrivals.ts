@@ -1,6 +1,7 @@
 import type {
   ArrivalCategoryStatsDto,
   ArrivalDto,
+  ArrivalWithLabelStateDto,
   ArrivalStatsDto,
 } from "@recyclerie/api/responses/arrivals";
 
@@ -59,6 +60,17 @@ export const toArrivalDto = (model: ArrivalMapperInput): ArrivalDto =>
     User: toUserRef(model.User),//TODO full or ref without password
     CollectionPoint: toCollectionPointRef(model.CollectionPoint) ?? null,
   }) satisfies ArrivalDto;
+
+/** An arrival in `GET /arrivals`, with what the caller may do with it. */
+export const toArrivalWithLabelStateDto = (
+  model: ArrivalMapperInput,
+  labeledItemCount: number,
+  isDeletable: boolean,
+): ArrivalWithLabelStateDto => ({
+  ...toArrivalDto(model),
+  labeled_item_count: labeledItemCount,
+  is_deletable: isDeletable,
+});
 
 export const toArrivalStatsDto = (
   value: ArrivalStatsRow | null | undefined,

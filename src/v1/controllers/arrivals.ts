@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import createHttpError from "http-errors";
-import { col, fn, literal } from "sequelize";
+import { ForeignKeyConstraintError, col, fn, literal } from "sequelize";
 import {
   arrivalCategoryStatsFilterSchema,
   arrivalDataSchema,
@@ -36,6 +36,7 @@ import { IOValues } from "../../constants/categoryIO.js";
 import {
   toArrivalCategoryStatsDto,
   toArrivalDto,
+  toArrivalWithLabelStateDto,
   toArrivalStatsDto,
   type ArrivalCategoryStatsRow,
   type ArrivalStatsRow,
@@ -45,17 +46,29 @@ import type { RequestWithUser } from "./types.ts";
 import db from "../../models/index.js";
 import type { ModelWhere } from "../../models/db-types.js";
 import { logAction } from "../../services/auditLog.js";
+import {
+  arrivalDeleteRefusal,
+  arrivalDeleteRefusalError,
+} from "../../services/arrivalDeletion.js";
+import {
+  countLabeledItems,
+  isLabelledArrival,
+  labeledItemCountAttribute,
+} from "../../services/labelledArrival.js";
 
 const { Arrival, Category, CollectionPoint, User } = db;
-const DELETE_ALLOWED_TIME=1000*60*30
 
-export const listArrivals = async (req: Request, res: Response) => {
-  const { date_from, date_to, ...rest } = arrivalFilterSchema.parse(req.query);
+export const listArrivals = async (req: RequestWithUser, res: Response) => {
+  const { date_from, date_to, mine, created_from, created_to, ...rest } =
+    arrivalFilterSchema.parse(req.query);
   const pagination = parsePaginationQuery(req.query);
 
   const where: ModelWhere<typeof Arrival> = { ...rest };
   const dateRange = formatWhereDateRange(date_from, date_to);
   if (dateRange) where.arrival_date = dateRange;
+  const createdRange = formatWhereDateRange(created_from, created_to);
+  if (createdRange) where.createdAt = createdRange;
+  if (mine) where.processed_by = req.user.id;
 
   const whereCollectionPoint: ModelWhere<typeof CollectionPoint> = {};
   if (rest.collection_point_id && rest.source_type == "point") {
@@ -64,6 +77,7 @@ export const listArrivals = async (req: Request, res: Response) => {
 
   const arrivals = await Arrival.findAndCountAll({
     where,
+    attributes: { include: [[labeledItemCountAttribute, "labeled_item_count"]] },
     include: [
       { model: Category, as: "categorie" },
       { model: Category, as: "subcategorie" },
@@ -76,9 +90,14 @@ export const listArrivals = async (req: Request, res: Response) => {
       : {}),
   });
 
+  const now = new Date();
   res.json(
     apiPaginated(
-      arrivals.rows.map(toArrivalDto),
+      arrivals.rows.map((arrival) => {
+        const labeledItemCount = Number(arrival.get("labeled_item_count"));
+        const refusal = arrivalDeleteRefusal(arrival, req.user, labeledItemCount, now);
+        return toArrivalWithLabelStateDto(arrival, labeledItemCount, refusal === null);
+      }),
       pagination.paginated
         ? buildPaginationMeta(pagination.page, pagination.perPage, arrivals.count)
         : buildUnpaginatedMeta(arrivals.count),
@@ -178,9 +197,23 @@ export const updateArrival = async (req: RequestWithUser, res: Response) => {
   const id = idSchema().parse(req.params.id);
   const data = await normalizeArrivalPayload(arrivalDataSchema.parse(req.body));
 
-  const arrival = await findByPkOrThrow(Arrival, id, "Arrivage non trouvé");
-  await arrival.update({
-    ...data,
+  // The weight of a Labelled arrival was split among its Labeled items. The
+  // Arrival row is locked like in labelArrival, so a weight change cannot
+  // slip in while the Arrival is being labelled.
+  const arrival = await db.sequelize.transaction(async (transaction) => {
+    const arrival = await findByPkOrThrow(Arrival, id, "Arrivage non trouvé", {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (
+      data.weight !== Number(arrival.weight) &&
+      isLabelledArrival(await countLabeledItems(arrival.id, transaction))
+    ) {
+      throw new createHttpError.Conflict(
+        "Arrivage étiqueté : son poids ne peut plus changer",
+      );
+    }
+    return arrival.update({ ...data }, { transaction });
   });
 
   logAction("arrivals", "arrival.updated", {
@@ -195,11 +228,22 @@ export const updateArrival = async (req: RequestWithUser, res: Response) => {
 export const deleteArrival = async (req: RequestWithUser, res: Response) => {
   const id = idSchema().parse(req.params.id);
   const arrival = await findByPkOrThrow(Arrival, id, "Arrivage non trouvé");
-  //refuse to delete the arrivals of other
-  //refuse to delete after 30min createdAt ?
-  if(arrival.processed_by!= req.user.id) throw new createHttpError.Forbidden("not your arrival")
-  if (new Date(arrival.createdAt.getTime()+DELETE_ALLOWED_TIME)<new Date()) throw new createHttpError.Forbidden("too late to change")
-  await arrival.destroy();
+  const refusal = arrivalDeleteRefusal(
+    arrival,
+    req.user,
+    await countLabeledItems(arrival.id),
+    new Date(),
+  );
+  if (refusal) throw arrivalDeleteRefusalError(refusal);
+  try {
+    await arrival.destroy();
+  } catch (error) {
+    // Labelled between the count and the delete: the ON DELETE RESTRICT caught it.
+    if (error instanceof ForeignKeyConstraintError) {
+      throw arrivalDeleteRefusalError("labelled");
+    }
+    throw error;
+  }
   logAction("arrivals", "arrival.deleted", {
     arrivalId: arrival.id,
     userId: req.user.id,
