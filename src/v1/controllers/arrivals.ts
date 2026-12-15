@@ -36,7 +36,7 @@ import { IOValues } from "../../constants/categoryIO.js";
 import {
   toArrivalCategoryStatsDto,
   toArrivalDto,
-  toArrivalListItemDto,
+  toArrivalWithLabelStateDto,
   toArrivalStatsDto,
   type ArrivalCategoryStatsRow,
   type ArrivalStatsRow,
@@ -96,7 +96,7 @@ export const listArrivals = async (req: RequestWithUser, res: Response) => {
       arrivals.rows.map((arrival) => {
         const labeledItemCount = Number(arrival.get("labeled_item_count"));
         const refusal = arrivalDeleteRefusal(arrival, req.user, labeledItemCount, now);
-        return toArrivalListItemDto(arrival, labeledItemCount, refusal === null);
+        return toArrivalWithLabelStateDto(arrival, labeledItemCount, refusal === null);
       }),
       pagination.paginated
         ? buildPaginationMeta(pagination.page, pagination.perPage, arrivals.count)

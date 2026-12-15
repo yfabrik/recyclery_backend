@@ -1,7 +1,7 @@
 import type {
   ArrivalCategoryStatsDto,
   ArrivalDto,
-  ArrivalListItemDto,
+  ArrivalWithLabelStateDto,
   ArrivalStatsDto,
 } from "@recyclerie/api/responses/arrivals";
 
@@ -62,11 +62,11 @@ export const toArrivalDto = (model: ArrivalMapperInput): ArrivalDto =>
   }) satisfies ArrivalDto;
 
 /** An arrival in `GET /arrivals`, with what the caller may do with it. */
-export const toArrivalListItemDto = (
+export const toArrivalWithLabelStateDto = (
   model: ArrivalMapperInput,
   labeledItemCount: number,
   isDeletable: boolean,
-): ArrivalListItemDto => ({
+): ArrivalWithLabelStateDto => ({
   ...toArrivalDto(model),
   labeled_item_count: labeledItemCount,
   is_deletable: isDeletable,
