@@ -25,6 +25,16 @@ afterAll(async () => {
 });
 
 describe("waste controller functions", () => {
+  const user = { id: 1, role: "admin" };
+  const mockRes = () => ({ json: jest.fn(), status: jest.fn().mockReturnThis() });
+  const respond = async (handler, query) => {
+    const res = mockRes();
+    await handler({ query, user }, res);
+    return res.json.mock.calls[0][0];
+  };
+  const stats = async (query) => (await respond(wasteStats, query)).data;
+  const list = (query) => respond(listWaste, query);
+
   it("should create a waste disposal record", async () => {
     const disposalDate = new Date("2026-01-28T10:00:00Z");
     const body = {
@@ -45,10 +55,7 @@ describe("waste controller functions", () => {
       body,
     };
 
-    const res = {
-      json: jest.fn(),
-      status: jest.fn().mockReturnThis(),
-    };
+    const res = mockRes();
 
     await createWaste(req, res);
 
@@ -76,10 +83,7 @@ describe("waste controller functions", () => {
       params: { id: 1 },
     };
 
-    const res = {
-      json: jest.fn(),
-      status: jest.fn().mockReturnThis(),
-    };
+    const res = mockRes();
 
     await detailWaste(req, res);
 
@@ -111,10 +115,7 @@ describe("waste controller functions", () => {
       user: { id: 1, role: "admin" },
     };
 
-    const res = {
-      json: jest.fn(),
-      status: jest.fn().mockReturnThis(),
-    };
+    const res = mockRes();
 
     await listWaste(req, res);
 
@@ -137,12 +138,6 @@ describe("waste controller functions", () => {
   });
 
   it("should compute stats and apply the list filters to them", async () => {
-    const stats = async (query) => {
-      const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
-      await wasteStats({ query, user: { id: 1, role: "admin" } }, res);
-      return res.json.mock.calls[0][0].data;
-    };
-
     expect(await stats({})).toEqual(
       expect.objectContaining({ total_disposals: 1, landfill_disposals: 1 }),
     );
@@ -152,9 +147,39 @@ describe("waste controller functions", () => {
     expect(await stats({ disposal_type: "eco_organism" })).toEqual(
       expect.objectContaining({ total_disposals: 0 }),
     );
+    expect(await stats({ disposal_type: "landfill" })).toEqual(
+      expect.objectContaining({ eco_organism_disposals: 0, landfill_disposals: 1 }),
+    );
+    expect(await stats({ category_id: 1 })).toEqual(
+      expect.objectContaining({ total_disposals: 1, total_weight_kg: 125.5 }),
+    );
     expect(await stats({ category_id: 2 })).toEqual(
       expect.objectContaining({ total_disposals: 0 }),
     );
+  });
+
+  it("should only count the disposals inside the stats date range", async () => {
+    expect(
+      await stats({ date_from: "2026-01-22", date_to: "2026-01-28" }),
+    ).toEqual(
+      expect.objectContaining({ total_disposals: 1, total_weight_kg: 125.5 }),
+    );
+    expect(
+      await stats({ date_from: "2026-01-29", date_to: "2026-02-04" }),
+    ).toEqual(expect.objectContaining({ total_disposals: 0 }));
+    expect(await stats({ date_to: "2026-01-27" })).toEqual(
+      expect.objectContaining({ total_disposals: 0 }),
+    );
+  });
+
+  it("should reject a stats date range that is not an ISO date", async () => {
+    const res = mockRes();
+    await expect(
+      wasteStats({ query: { date_from: "28/01/2026" }, user: { id: 1 } }, res),
+    ).rejects.toMatchObject({
+      name: "ZodError",
+      issues: [expect.objectContaining({ path: ["date_from"] })],
+    });
   });
 
   it("should list wastes with paginated metadata", async () => {
@@ -163,10 +188,7 @@ describe("waste controller functions", () => {
       user: { id: 1, role: "admin" },
     };
 
-    const res = {
-      json: jest.fn(),
-      status: jest.fn().mockReturnThis(),
-    };
+    const res = mockRes();
 
     await listWaste(req, res);
 
@@ -185,6 +207,37 @@ describe("waste controller functions", () => {
           hasPrevious: false,
         },
       }),
+    );
+  });
+
+  it("should return 50 disposals per page when only page is sent", async () => {
+    await db.WasteDisposal.bulkCreate(
+      Array.from({ length: 54 }, () => ({
+        disposal_date: new Date("2026-02-01T10:00:00Z"),
+        disposal_type: "landfill",
+        weight_kg: 10,
+        created_by: 1,
+      })),
+    );
+
+    const firstPage = await list({ page: "1" });
+    const { total } = firstPage.pagination;
+    expect(total).toBeGreaterThan(50);
+    expect(total).toBeLessThanOrEqual(100);
+    expect(firstPage.data).toHaveLength(50);
+    expect(firstPage.pagination).toEqual({
+      page: 1,
+      perPage: 50,
+      total,
+      totalPages: 2,
+      hasNext: true,
+      hasPrevious: false,
+    });
+
+    const secondPage = await list({ page: "2" });
+    expect(secondPage.data).toHaveLength(total - 50);
+    expect(secondPage.pagination).toEqual(
+      expect.objectContaining({ page: 2, perPage: 50, hasNext: false, hasPrevious: true }),
     );
   });
 });
