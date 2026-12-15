@@ -6,6 +6,7 @@ import {
   wasteBodySchema,
   wasteDateRangeQuerySchema,
   wasteIdParamsSchema,
+  wasteStatsQuerySchema,
 } from "@recyclerie/api/schemas/waste";
 import type {
   CreateWasteResponse,
@@ -141,7 +142,7 @@ export const deleteWaste = async (req: Request, res: Response) => {
 };
 
 export const wasteStats = async (req: Request, res: Response) => {
-  const where = buildWasteWhere(listWasteQuerySchema.parse(req.query));
+  const where = buildWasteWhere(wasteStatsQuerySchema.parse(req.query));
 
   const stats = await WasteDisposal.findOne({
     attributes: [
@@ -185,6 +186,10 @@ export const wasteStats = async (req: Request, res: Response) => {
   );
 };
 
+/**
+ * `GET /waste-disposals/stats/by-category`.
+ * @deprecated unused; includes Category with the wrong alias `categorie`; groups by disposal row instead of by category. See `recyclerie_backend/.scratch/waste-stats-by-category/issues/01-fix-or-remove.md`.
+ */
 export const wasteStatsCategory = async (req: Request, res: Response) => {
   const { date_from, date_to } = wasteDateRangeQuerySchema.parse(req.query);
 
