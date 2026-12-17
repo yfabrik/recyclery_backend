@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "This config was generated using 'stryker init'. Please take a look at: https://stryker-mutator.io/docs/stryker-js/configuration/ for more information.",
+  "packageManager": "npm",
+  "reporters": [
+    "html",
+    "clear-text",
+    "progress"
+  ],
+  "testRunner": "jest",
+  "testRunner_comment": "Take a look at https://stryker-mutator.io/docs/stryker-js/jest-runner for information about the jest plugin.",
+  "coverageAnalysis": "perTest",
+  "testRunnerNodeArgs_comment": "Stryker forks the Jest runners with only these Node args, so the --experimental-vm-modules on the npm script never reaches them; without it Jest fails every ESM test with ERR_REQUIRE_ESM.",
+  "testRunnerNodeArgs": ["--experimental-vm-modules"],
+  "concurrency_comment": "A mutant run takes ~30s (each test file re-syncs the SQLite schema). With one runner per core they starve each other and every mutant times out; 3 runners and a 60s timeoutMS leave headroom.",
+  "concurrency": 3,
+  "timeoutMS": 60000,
+  "incremental": true,
+  "jest": {
+    "configFile": "jest.config.cjs"
+  },
+  "ignorePatterns": [
+    "pg_data",
+    "database",
+    "dist",
+    "coverage",
+    "scripts",
+    "src/current_migrations",
+    "src/future_migrations",
+    "src/migrations"
+  ],
+  "mutate_comment": "Scoped to .ts only: the instrumenter's bundled Babel 8 beta conflicts with our @babel/preset-typescript (^7.x) when it processes plain .js/.cjs files, and every such file here is a migration, seeder, or one-off script anyway.",
+  "mutate": [
+    "src/**/!(*.spec|*.test).ts",
+    "!src/**/__tests__/**/*.ts"
+  ]
+}

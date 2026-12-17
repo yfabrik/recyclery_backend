@@ -38,6 +38,9 @@
   "ignoreExports": [
     {"file": "src/v1/routes/*","exports": ["router"]}
   ],
+  "usedClassMembers": [
+    {"extends": "Model", "members": ["initModel", "associate"]}
+  ],
   "rules": {
     "unused-dependencies": "warn"
   }

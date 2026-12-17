@@ -3,6 +3,9 @@ name: Docker Image CI
 on:
   push:
     branches: ["with-imports"]
+    # Release tags (from `npm run release:*`) publish :X.Y.Z and :latest.
+    # GitHub does not apply the path filter below to tag pushes.
+    tags: ["v*"]
     paths: &docker-paths
       - "src/**"
       - "package.json"
