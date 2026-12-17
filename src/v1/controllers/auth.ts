@@ -28,11 +28,22 @@ import {
 import { getJwtSecret } from "../../config/jwt.js";
 import db from "../../models/index.js";
 import {
-  toAuthUserDto,
   toAuthUserDtoFromFields,
+  toProfileUserDto,
 } from "../../mappers/auth.js";
+import type UserModel from "../../models/user.js";
 import type { RequestWithUser } from "./types.ts";
-const { User } = db;
+const { User, Recyclery } = db;
+
+const toOwnProfile = async (user: UserModel) =>
+  toProfileUserDto(
+    user,
+    await Recyclery.findAll({
+      where: { manager_id: user.id },
+      order: [["name", "ASC"]],
+    }),
+  );
+
 export const register = async (req: Request, res: Response) => {
   const data = registerSchema.parse(req.body);
   //FIXME dans hook create ?
@@ -110,7 +121,7 @@ export const login = async (req: Request, res: Response) => {
     ) satisfies LoginResponse,
   );
 };
-export const userProfile = (req: RequestWithUser, res: Response) => {
+export const userProfile = async (req: RequestWithUser, res: Response) => {
   const user = req.user;
   const permissions: (PermissionAction | "*")[] = [];
   let permissionsByModule: Partial<
@@ -148,7 +159,7 @@ export const userProfile = (req: RequestWithUser, res: Response) => {
   }
   res.json(
     apiData({
-      user: toAuthUserDto(user),
+      user: await toOwnProfile(user),
       permissions,
       permissionsByModule,
     }) satisfies UserProfileResponse,
@@ -159,7 +170,7 @@ export const updateProfile = async (req: RequestWithUser, res: Response) => {
   const user = req.user;
   await user.update(data);
   res.json(
-    apiData(toAuthUserDto(user), {
+    apiData(await toOwnProfile(user), {
       message: "Profile mis à jour",
     }) satisfies UpdateProfileResponse,
   );
