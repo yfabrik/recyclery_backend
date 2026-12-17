@@ -43,8 +43,8 @@ export const taskWindow = (task: {
 });
 
 /**
- * Same bi-weekly split as the legacy availability lookup it replaces
- * (`findAvailableEMployee`): parity of the day's ordinal position in the year.
+ * Bi-weekly split of Workdays (week1/week2):
+ * parity of the day's ordinal position in the year.
  */
 export const getBiWeek = (date: Date): "week1" | "week2" => {
   const weekNumber = getWeekNumber(date);

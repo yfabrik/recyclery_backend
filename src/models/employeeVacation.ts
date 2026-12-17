@@ -72,7 +72,7 @@ export default class EmployeeVacation extends Model<
         modelName: "EmployeeVacation",
         indexes: [{ fields: ["employee_id"] }],
         hooks: {
-          beforeCreate: async (vacation, options) => {
+          beforeCreate: async (vacation) => {
            const conflicts = await EmployeeVacation.findAll({
             where:{
                 employee_id: vacation.employee_id,

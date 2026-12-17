@@ -7,9 +7,9 @@ import {
 export type JsonRecord = Record<string, unknown>;
 
 /** @deprecated Prefer toIsoDateTime from utils/dates — kept as UTC ISO alias for mappers. */
-export const toIsoDate = (
-  value: Date | string | null | undefined,
-): IsoDateTime => toIsoDateTime(value);
+// export const toIsoDate = (
+//   value: Date | string | null | undefined,
+// ): IsoDateTime => toIsoDateTime(value);
 
 export const toOptionalIsoDate = (
   value: Date | string | null | undefined,
