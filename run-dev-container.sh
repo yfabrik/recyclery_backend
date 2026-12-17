@@ -27,6 +27,9 @@ NODE_MODULES_VOLUME="${VOLUME_PREFIX}-node-modules"
 DIST_VOLUME="${VOLUME_PREFIX}-dist"
 NPM_CACHE_VOLUME="${VOLUME_PREFIX}-npm-cache"
 
+
+NODE_ENV="${NODE_ENV:-development}"
+
 usage() {
   cat <<EOF
 Usage:
@@ -43,6 +46,7 @@ Environment overrides:
   PROJECT_DIR, DATABASE_DIR, ENV_FILE
   NODE_IMAGE, CONTAINER_NAME, DOCKER_NETWORK, VOLUME_PREFIX
   HOST_PORT, CONTAINER_PORT
+  NODE_ENV
 
 Examples:
   ./run-dev-container.sh
@@ -85,7 +89,7 @@ docker_run_args() {
   DOCKER_RUN_ARGS=(
     --network "$DOCKER_NETWORK"
     -w /workspace
-    -e NODE_ENV=development
+    -e "${NODE_ENV}"
     -e HOME=/tmp
     -v "$PROJECT_DIR:/workspace"
     -v "$DATABASE_DIR:/workspace/database"
