@@ -3,11 +3,13 @@
 /**
  * A User has at most one open Cash session, enforced by the database.
  *
- * MariaDB has no partial unique index, so a stored generated column holds the
- * user's id while the session is open and NULL once it is closed; a unique
- * index on it refuses a second open session for the same User (NULLs never
- * collide, so closed sessions are unlimited). The model declares nothing for
- * it: inserts leave it to the database.
+ * MariaDB has no partial unique index, so a stored generated column is 1 while
+ * the session is open and NULL once it is closed; a unique index on
+ * (user_id, that column) refuses a second open session for the same User
+ * (NULLs never collide, so closed sessions are unlimited). The column must not
+ * read user_id: MariaDB refuses that (error 1901) because its foreign key is
+ * ON UPDATE CASCADE. The model declares nothing for it: inserts leave it to
+ * the database.
  *
  * Refuses to run while a User still holds several open sessions, and names
  * them (see src/scripts/listDuplicateOpenCashSessions.ts).
@@ -19,7 +21,7 @@
  */
 
 const TABLE = "CashSessions";
-const COLUMN = "open_user_id";
+const COLUMN = "open_marker";
 const INDEX = "cash_sessions_one_open_per_user";
 
 module.exports = {
@@ -46,11 +48,11 @@ module.exports = {
     }
 
     await sequelize.query(
-      `ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ${COLUMN} INT UNSIGNED
-         AS (IF(status = 'open', user_id, NULL)) STORED`,
+      `ALTER TABLE ${TABLE} ADD COLUMN IF NOT EXISTS ${COLUMN} TINYINT UNSIGNED
+         AS (IF(status = 'open', 1, NULL)) STORED`,
     );
     await sequelize.query(
-      `CREATE UNIQUE INDEX IF NOT EXISTS ${INDEX} ON ${TABLE} (${COLUMN})`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS ${INDEX} ON ${TABLE} (user_id, ${COLUMN})`,
     );
   },
 
